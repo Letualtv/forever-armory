@@ -9,9 +9,10 @@
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // Quita los códigos de formato de WoW (|cff..|r, |T..|t, |A..|a) y pinta las monedas.
-  const COIN = { 'coin-gold': ['o', '#fcd34d'], 'coin-silver': ['p', '#d6d3d1'], 'coin-copper': ['c', '#d97706'] };
+  const COIN = { 'coin-gold': 'g', 'coin-silver': 's', 'coin-copper': 'c' };
+  const COIN_NAME = { g: 'oro', s: 'plata', c: 'cobre' };
   const wowText = (s) => esc(s)
-    .replace(/\|A:(coin-(?:gold|silver|copper))[^|]*\|a/g, (_, k) => `<span style="color:${COIN[k][1]}">${COIN[k][0]}</span>`)
+    .replace(/\|A:(coin-(?:gold|silver|copper))[^|]*\|a/g, (_, k) => `<i class="coin ${COIN[k]}" role="img" aria-label="${COIN_NAME[COIN[k]]}"></i>`)
     .replace(/\|A:[^|]*\|a|\|T[^|]*\|t/g, '')
     .replace(/\|c[0-9a-f]{8}|\|r/gi, '')
     .replace(/\|n/g, '<br>');
@@ -70,7 +71,9 @@
     if (copper == null) return '—';
     const g = Math.floor(copper / 10000);
     const s = Math.floor((copper % 10000) / 100);
-    return `${fmt(g)} <span class="faint">o</span> ${s} <span class="faint">p</span>`;
+    const c = copper % 100;
+    const coin = (n, k) => `${fmt(n)}<i class="coin ${k}" role="img" aria-label="${COIN_NAME[k]}"></i>`;
+    return `<span class="money num">${g ? coin(g, 'g') : ''}${g || s ? coin(s, 's') : ''}${coin(c, 'c')}</span>`;
   }
 
   function ago(ts) {
@@ -110,11 +113,6 @@
       return t ? `${t.l} · ${t.r}` : SLOT[i.slot];
     };
     return `<section class="panel ${state.tab === 'gear' ? 'on' : ''}" data-panel="gear" role="tabpanel">
-      <div class="kpis">
-        <div class="kpi"><b class="num">${fmt(d.stats?.armor?.total)}</b><span>Armadura</span></div>
-        <div class="kpi"><b class="num">${fmt(arr(arr(d.talents?.trees)[0]?.currency)[0]?.spent)}</b><span>Talentos</span></div>
-        <div class="kpi"><b class="num" style="font-size:1.0625rem">${money(d.money)}</b><span>Oro</span></div>
-      </div>
       <div class="card" style="--class:${color}">
         <div class="doll">
           ${col(LEFT)}
@@ -125,6 +123,7 @@
             <dl class="vitals">
               <div><dt>Vida</dt><dd class="num" style="color:var(--q2)">${fmt(d.stats?.health)}</dd></div>
               <div><dt>${esc(POWER[d.stats?.powerType] || 'Poder')}</dt><dd class="num" style="color:${POWER_COLOR[d.stats?.powerType] || 'var(--text)'}">${fmt(d.stats?.power)}</dd></div>
+              <div><dt>Oro</dt><dd>${money(d.money)}</dd></div>
             </dl>
           </div>
           ${col(RIGHT)}

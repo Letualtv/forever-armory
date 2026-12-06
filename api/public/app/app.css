@@ -99,6 +99,17 @@ img { display: block; }
 .sub .cls { color: var(--class, var(--text)); font-weight: 600; }
 .meta { margin-top: 0.75rem; display: flex; gap: 1rem; font-size: 0.8125rem; color: var(--text-3); }
 
+/* ---------- Monedas ---------- */
+.coin {
+  display: inline-block; width: 0.6875rem; height: 0.6875rem; border-radius: 999px;
+  margin: 0 0.25rem 0 0.125rem; vertical-align: -0.0625rem;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+.coin.g { background: radial-gradient(circle at 35% 30%, #fff3b0, #f2c230 45%, #a77c0a); }
+.coin.s { background: radial-gradient(circle at 35% 30%, #ffffff, #c9ced6 45%, #7d848f); }
+.coin.c { background: radial-gradient(circle at 35% 30%, #ffd2a6, #c8712f 45%, #7a3d10); }
+.money { white-space: nowrap; }
+
 /* ---------- Resumen ---------- */
 .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0 0 1rem; }
 .kpi {
@@ -160,7 +171,7 @@ img { display: block; }
   overflow: hidden;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 12px -6px var(--q, transparent);
 }
-.slot img { width: 100%; height: 100%; object-fit: cover; }
+.slot img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
 .slot.empty { border-style: dashed; border-color: var(--stone-700); box-shadow: none; }
 .slot .fallback {
   position: absolute; inset: 0;
@@ -170,7 +181,7 @@ img { display: block; }
   background: linear-gradient(135deg, var(--stone-800), var(--stone-950));
 }
 .slot .lv {
-  position: absolute; right: 2px; bottom: 1px;
+  position: absolute; right: 2px; bottom: 1px; z-index: 2;
   font: 600 0.625rem/1 var(--sans);
   color: var(--stone-100);
   text-shadow: 0 1px 2px #000, 0 0 2px #000;
@@ -229,9 +240,9 @@ img { display: block; }
 }
 .node.round { border-radius: 999px; }
 .node.on { filter: none; border-color: var(--amber-400); box-shadow: 0 0 10px -2px rgba(251, 191, 36, 0.6); }
-.node img { width: 100%; height: 100%; object-fit: cover; }
+.node img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .node .rk {
-  position: absolute; right: 1px; bottom: 0;
+  position: absolute; z-index: 1; right: 1px; bottom: 0;
   font: 700 0.625rem/1 var(--sans); color: var(--amber-200);
   text-shadow: 0 1px 2px #000, 0 0 2px #000;
 }
