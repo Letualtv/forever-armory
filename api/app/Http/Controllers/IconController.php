@@ -14,7 +14,13 @@ class IconController extends Controller
     public function show(int $fileDataId): Response
     {
         $icon = Icon::find($fileDataId);
-        abort_if(! $icon, 404);
+        if (! $icon) {
+            // Iconos nuevos de Forever que no están en la lista pública: extraídos como id-<fileDataID>.png
+            $path = rtrim(config('armory.icons_path'), '/')."/id-{$fileDataId}.png";
+            abort_if(! is_file($path), 404);
+
+            return $this->file($path, 'image/png');
+        }
 
         return $this->serve(strtolower($icon->name));
     }

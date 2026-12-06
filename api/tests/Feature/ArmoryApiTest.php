@@ -297,6 +297,8 @@ class ArmoryApiTest extends TestCase
 
         $this->get('/api/icons/133117.png')->assertOk();
         $this->get('/api/icons/1.png')->assertNotFound();
+        file_put_contents($dir.'/id-7941422.png', 'PNG');
+        $this->get('/api/icons/7941422.png')->assertOk()->assertHeader('Content-Type', 'image/png');
 
         \Illuminate\Support\Facades\Http::fake([
             'wow.zamimg.com/*' => \Illuminate\Support\Facades\Http::response('JPGDATA', 200, ['Content-Type' => 'image/jpeg']),

@@ -1,0 +1,37 @@
+name: Icons
+
+# Copia al servidor los iconos extraídos del cliente (rama icons-data).
+# Lanzar a mano desde la pestaña Actions cuando se actualicen los iconos.
+on:
+  workflow_dispatch:
+
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSH_KEY: ${{ secrets.SSH_KEY }}
+      DEPLOY_PATH: /var/www/forever-armory
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: icons-data
+      - name: Reconstruir y comprobar el paquete
+        run: |
+          cat forever-icons.tar.gz.part-* > forever-icons.tar.gz
+          echo "$(cat forever-icons.sha256)  forever-icons.tar.gz" | sha256sum -c -
+          mkdir icons && tar -xzf forever-icons.tar.gz -C icons
+          echo "Iconos: $(ls icons | wc -l)"
+      - name: Clave SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+      - name: Subir al servidor
+        run: |
+          SSH="ssh -i ~/.ssh/deploy_key"
+          $SSH "$SSH_USER@$SSH_HOST" "mkdir -p $DEPLOY_PATH/storage/app/icons"
+          rsync -a --ignore-existing -e "$SSH" icons/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/storage/app/icons/"
+          $SSH "$SSH_USER@$SSH_HOST" "chown -R \$(id -u forever >/dev/null 2>&1 && echo forever || echo www-data): $DEPLOY_PATH/storage/app/icons && ls $DEPLOY_PATH/storage/app/icons | wc -l"
