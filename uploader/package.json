@@ -1,0 +1,21 @@
+{
+  "name": "forever-armory-uploader",
+  "version": "0.1.0",
+  "description": "Sube los datos del addon Forever Armory a tu armería web",
+  "type": "module",
+  "bin": { "forever-armory": "src/index.js" },
+  "main": "src/index.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/index.js",
+    "mock": "node test/mock-server.js",
+    "test": "node --test test/*.test.js",
+    "build:exe": "npx @yao-pkg/pkg . --targets node22-win-x64 --output dist/ForeverArmoryUploader.exe"
+  },
+  "dependencies": {
+    "chokidar": "^4.0.3",
+    "qrcode-terminal": "^0.12.0"
+  },
+  "pkg": { "assets": [] },
+  "license": "MIT"
+}

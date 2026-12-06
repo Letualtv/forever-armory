@@ -1,0 +1,7 @@
+.release/
+node_modules/
+uploader/dist/
+uploader/config.json
+.DS_Store
+api/vendor/
+api/.env

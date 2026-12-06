@@ -1,0 +1,13 @@
+package-as: ForeverArmory
+
+ignore:
+  - uploader
+  - docs
+  - api
+  - README.md
+  - .github
+  - .gitignore
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
