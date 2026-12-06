@@ -45,6 +45,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -279,6 +280,37 @@ img { display: block; }
   background: rgba(0, 0, 0, 0.35); font-size: 0.8125rem; color: var(--parchment-2);
 }
 .viewing button { color: var(--wow-gold); font-weight: 600; }
+
+/* ---------- Acciones ---------- */
+.head-actions { margin-left: auto; display: flex; gap: 0.5rem; }
+.meta { align-items: center; flex-wrap: wrap; }
+.iconbtn {
+  width: 2.25rem; height: 2.25rem; display: grid; place-items: center;
+  border: 1px solid #4a3c25; border-radius: 0.1875rem; background: rgba(0, 0, 0, 0.35); color: var(--wow-gold);
+  box-shadow: 0 0 0 1px #000;
+}
+.iconbtn svg { width: 1.125rem; height: 1.125rem; }
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+/* Botón rojo de la interfaz del juego */
+.btn {
+  flex: 1; min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0 1rem; border-radius: 0.1875rem; text-decoration: none;
+  font: 600 0.875rem/1 var(--sans); color: var(--wow-gold);
+  background: linear-gradient(180deg, #8b1a12, #4e0b07);
+  border: 1px solid #c9a227; box-shadow: 0 0 0 1px #000, inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  text-shadow: 0 1px 0 #000;
+}
+.btn:active { background: linear-gradient(180deg, #4e0b07, #8b1a12); }
+.search-input {
+  width: 100%; min-height: 2.75rem; padding: 0 0.875rem; margin-bottom: 0.75rem;
+  border: 1px solid var(--frame); border-radius: 0.1875rem; background: rgba(0, 0, 0, 0.45);
+  color: #fff; font: 400 1rem var(--sans); box-shadow: inset 0 0 0 1px #000;
+}
+.search-input:focus { outline: 2px solid var(--wow-gold); outline-offset: 1px; }
+.home { padding: 2.5rem 0 1.25rem; text-align: center; }
+.home img { margin: 0 auto 0.75rem; }
+.home .name { font-size: 2rem; }
+.home .sub { max-width: 22rem; margin: 0.5rem auto 0; }
 
 /* ---------- Tooltip del juego (hoja inferior) ---------- */
 .sheet-bg {

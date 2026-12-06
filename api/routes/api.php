@@ -3,6 +3,7 @@
 use App\Http\Controllers\ArmoryController;
 use App\Http\Controllers\IconController;
 use App\Http\Controllers\OwnerController;
+use App\Http\Controllers\PublicController;
 use App\Http\Controllers\SnapshotController;
 use App\Http\Controllers\TalentTreeController;
 use App\Http\Middleware\DecompressRequest;
@@ -19,6 +20,9 @@ Route::middleware('throttle:public')->group(function () {
     Route::get('/a/{publicId}/{realm}/{name}/history', [ArmoryController::class, 'history']);
     Route::get('/a/{publicId}/{realm}/{name}/guild', [ArmoryController::class, 'guild']);
     Route::get('/a/{publicId}/{realm}/{name}/guild/{memberId}', [ArmoryController::class, 'guildMember'])->whereNumber('memberId');
+    Route::get('/search', [PublicController::class, 'search']);
+    Route::get('/public/{id}', [PublicController::class, 'show'])->whereNumber('id');
     Route::get('/trees/{treeId}', [TalentTreeController::class, 'show'])->whereNumber('treeId');
     Route::get('/icons/{fileDataId}.png', [IconController::class, 'show'])->whereNumber('fileDataId');
+    Route::get('/icons/name/{name}.jpg', [IconController::class, 'byName'])->where('name', '[a-z0-9_]{2,80}');
 });

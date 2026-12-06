@@ -441,6 +441,7 @@ local function Snapshot(reason)
     reason = reason,
     client = { version = version, build = build, date = date, interface = interface, locale = GetLocale() },
     name = name,
+    public = (ForeverArmoryDB.public and ForeverArmoryDB.public[key]) and true or false,
     firstName = firstName,
     surname = surname,
     realm = realm,
@@ -755,7 +756,10 @@ local function Status()
   local n = 0
   for _ in pairs(ForeverArmoryDB.characters) do n = n + 1 end
   local last = ForeverArmoryDB.lastSaved and date("%d/%m %H:%M:%S", ForeverArmoryDB.lastSaved) or "nunca"
-  Print("versión " .. GetVersion() .. " | personajes guardados: " .. n .. " | última captura: " .. last)
+  local key = CharKey()
+  local pub = ForeverArmoryDB.public and ForeverArmoryDB.public[key]
+  Print("versión " .. GetVersion() .. " | personajes guardados: " .. n .. " | última captura: " .. last
+    .. " | perfil: " .. (pub and "|cff1eff00público|r" or "privado"))
   Print("Recuerda: el archivo solo se escribe en disco al hacer /reload o salir.")
 end
 
@@ -769,6 +773,20 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     DumpGear()
   elseif cmd == "stats" then
     DumpStats()
+  elseif cmd == "publico" or cmd == "público" then
+    local key, name = CharKey()
+    ForeverArmoryDB.public = ForeverArmoryDB.public or {}
+    local arg = (msg or ""):lower():match("^%S+%s+(%S+)")
+    local on
+    if arg == "on" or arg == "si" or arg == "sí" then on = true
+    elseif arg == "off" or arg == "no" then on = false
+    else on = not ForeverArmoryDB.public[key] end
+    ForeverArmoryDB.public[key] = on or nil
+    if on then
+      Print(name .. " ahora es |cff1eff00público|r: aparecerá en el buscador de la web. Haz /farm sync para aplicarlo.")
+    else
+      Print(name .. " ahora es |cffff4040privado|r: solo lo ve quien tenga tu enlace y tu hermandad. Haz /farm sync para aplicarlo.")
+    end
   elseif cmd == "probe" then
     Probe()
   elseif (cmd == "sync" or cmd == "save") and InCombat() then
@@ -796,6 +814,7 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
   else
     Print("comandos:")
     Print("  /farm sync - guarda y recarga para que el uploader lo suba ya")
+    Print("  /farm publico - muestra u oculta este personaje en el buscador de la web")
     Print("  /farm api  - comprueba qué funciones tiene el cliente")
     Print("  /farm dump - lista tu equipo")
     Print("  /farm stats - muestra tus estadísticas")

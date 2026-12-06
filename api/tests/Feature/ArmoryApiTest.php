@@ -268,6 +268,25 @@ class ArmoryApiTest extends TestCase
         $this->getJson("/api/a/{$mine}/Earthshock/Letual/guild")->assertOk()->assertJsonPath('guild.members', 1);
     }
 
+    public function test_perfil_publico_y_buscador(): void
+    {
+        $this->upload([$this->character(['guild' => ['name' => 'Los Golosos']])]);
+        $this->getJson('/api/search?q=Let')->assertOk()->assertJsonCount(0, 'results');
+
+        $this->upload([$this->character(['capturedAt' => 2000, 'public' => true, 'guild' => ['name' => 'Los Golosos']])]);
+        $id = $this->getJson('/api/search?q=Let')->assertJsonCount(1, 'results')->json('results.0.id');
+        $this->getJson('/api/search?q=golosos')->assertJsonCount(1, 'results');
+        $this->getJson('/api/search?q=x')->assertJsonCount(0, 'results');
+
+        $this->getJson("/api/public/{$id}")->assertOk()->assertJsonPath('snapshot.gear.1.name', 'Yelmo de Videntesal');
+        $this->get("/p/{$id}")->assertOk()->assertSee('og:title', false)->assertSee('Letual', false);
+
+        // Si lo vuelve a hacer privado, desaparece
+        $this->upload([$this->character(['capturedAt' => 3000, 'public' => false])]);
+        $this->getJson("/api/public/{$id}")->assertNotFound();
+        $this->getJson('/api/search?q=Let')->assertJsonCount(0, 'results');
+    }
+
     public function test_iconos(): void
     {
         $dir = sys_get_temp_dir().'/fa-icons-'.uniqid();
@@ -279,9 +298,17 @@ class ArmoryApiTest extends TestCase
         $this->get('/api/icons/133117.png')->assertOk();
         $this->get('/api/icons/1.png')->assertNotFound();
 
+        \Illuminate\Support\Facades\Http::fake([
+            'wow.zamimg.com/*' => \Illuminate\Support\Facades\Http::response('JPGDATA', 200, ['Content-Type' => 'image/jpeg']),
+        ]);
         Icon::create(['file_data_id' => 135600, 'name' => 'Spell_Nature_Lightning']);
-        $this->get('/api/icons/135600.png')
-            ->assertRedirect('https://wow.zamimg.com/images/wow/icons/large/spell_nature_lightning.jpg');
+        $this->get('/api/icons/135600.png')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertFileExists($dir.'/spell_nature_lightning.jpg');
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+        $this->get('/api/icons/135600.png')->assertOk(); // ya en disco: no vuelve a la CDN
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+        $this->get('/api/icons/name/classicon_shaman.jpg')->assertOk();
+        $this->get('/api/icons/name/../../etc.jpg')->assertNotFound();
     }
 
     public function test_pagina_publica_minima(): void

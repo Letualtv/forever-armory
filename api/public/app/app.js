@@ -4,6 +4,7 @@
   'use strict';
 
   const publicId = (location.pathname.match(/^\/a\/([A-Za-z0-9]+)/) || [])[1];
+  const publicCharId = (location.pathname.match(/^\/p\/(\d+)/) || [])[1];
   const $ = (sel, el = document) => el.querySelector(sel);
   const app = $('#app');
 
@@ -37,6 +38,13 @@
   const RIGHT = [10, 6, 7, 8, 11, 12, 13, 14];
   const BOTTOM = [16, 17, 18];
 
+  // Enlaces a Wowhead Forever en el idioma del cliente
+  const WH_LANG = { esES: 'es', esMX: 'es', deDE: 'de', frFR: 'fr', itIT: 'it', ptBR: 'pt', ruRU: 'ru', koKR: 'ko', zhCN: 'cn', zhTW: 'cn' };
+  const wowhead = (type, id) => {
+    const lang = WH_LANG[state.data?.client?.locale];
+    return `https://www.wowhead.com/forever/${lang ? `${lang}/` : ''}${type}=${encodeURIComponent(id)}`;
+  };
+
   const state = { list: [], current: null, data: null, trees: {}, tab: 'gear', guild: null, guildFilter: 'all', viewing: null, me: null };
 
   // ---------- Datos ----------
@@ -48,8 +56,8 @@
 
   const icon = (id) => (id ? `/api/icons/${encodeURIComponent(id)}.png` : '');
   // Iconos originales de WoW por nombre (misma CDN que usa el servidor para los objetos)
-  const WOW_CDN = 'https://wow.zamimg.com/images/wow/icons/large/';
-  const wowIcon = (name) => `${WOW_CDN}${name}.jpg`;
+  // Servidos por el propio servidor (los descarga y guarda la primera vez)
+  const wowIcon = (name) => `/api/icons/name/${name}.jpg`;
   const classIcon = (file) => wowIcon(`classicon_${String(file || 'warrior').toLowerCase()}`);
 
   function slotHtml(item, slot, { small = false } = {}) {
@@ -102,8 +110,16 @@
         </span>
         ${many ? '<span class="caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>' : ''}
       </button>
-      <div class="meta">${c.realm && c.realm !== 'Forever' ? `<span>${esc(c.realm)}</span>` : ''}<span>Actualizado ${esc(ago(c.capturedAt))}</span></div>
-      ${state.viewing ? `<div class="viewing"><span>Ficha de un miembro de tu hermandad</span><button data-back>Volver a ${esc(state.me?.name || 'mi personaje')}</button></div>` : ''}
+      <div class="meta">
+        ${c.realm && c.realm !== 'Forever' ? `<span>${esc(c.realm)}</span>` : ''}
+        ${c.guild?.name ? `<span>&lt;${esc(c.guild.name)}&gt;</span>` : ''}
+        <span>Actualizado ${esc(ago(c.capturedAt))}</span>
+        <span class="head-actions">
+          <button class="iconbtn" data-open="search" aria-label="Buscar personajes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+          <button class="iconbtn" data-share-char aria-label="Compartir el personaje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
+        </span>
+      </div>
+      ${state.viewing ? `<div class="viewing"><span>${state.viewing.type === 'public' ? 'Perfil público' : 'Ficha de un miembro de tu hermandad'}</span>${state.me ? `<button data-back>Volver a ${esc(state.me.name)}</button>` : '<button data-open="search">Buscar otro</button>'}</div>` : ''}
     </header>`;
   }
 
@@ -340,6 +356,235 @@
     </section>`;
   }
 
+  // ---------- Buscador de perfiles públicos ----------
+  function searchHtml(results, q) {
+    if (!q || q.length < 2) return '<p class="hint" style="text-align:center">Escribe al menos 2 letras. Solo salen los personajes que sus dueños han hecho públicos con /farm publico.</p>';
+    if (!results.length) return '<p class="hint" style="text-align:center">Nadie con ese nombre o hermandad.</p>';
+    return results.map((r) => `<button class="mem" data-public="${r.id}" style="--cc:${CLASS_COLORS[r.class?.file] || 'var(--parchment)'}">
+      <span class="slot" style="--q:${CLASS_COLORS[r.class?.file] || '#4a3c25'}"><img src="${classIcon(r.class?.file)}" alt="" loading="lazy" onerror="this.remove()"></span>
+      <span class="who2"><b>${esc(r.name)}</b><span>Nivel ${esc(r.level ?? '?')} · ${esc(r.class?.name || '')}${r.guild?.name ? ` · &lt;${esc(r.guild.name)}&gt;` : ''}</span></span>
+      <span class="side2">${r.avgItemLevel ? `<b class="num">${fmt(r.avgItemLevel, 1)}</b>Nivel obj.` : ''}</span>
+    </button>`).join('');
+  }
+
+  let searchTimer = null;
+  function bindSearch(root) {
+    const input = $('.search-input', root);
+    const out = $('.search-results', root);
+    if (!input) return;
+    out.innerHTML = searchHtml([], '');
+    input.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      const q = input.value.trim();
+      searchTimer = setTimeout(async () => {
+        if (q.length < 2) { out.innerHTML = searchHtml([], q); return; }
+        try {
+          const res = await getJson(`/api/search?q=${encodeURIComponent(q)}`);
+          out.innerHTML = searchHtml(res.results || [], q);
+        } catch { out.innerHTML = '<p class="hint" style="text-align:center">No se ha podido buscar. Inténtalo de nuevo.</p>'; }
+      }, 300);
+    });
+    setTimeout(() => input.focus(), 250);
+  }
+
+  function searchSheet() {
+    openSheet(`<h2 class="sheet-title">Buscar personajes</h2>
+      <input class="search-input" type="search" placeholder="Nombre o hermandad" autocomplete="off" aria-label="Nombre o hermandad">
+      <div class="search-results"></div>`);
+    bindSearch(sheet);
+  }
+
+  function home() {
+    $('#tabs').hidden = true;
+    app.innerHTML = `<header class="home">
+        <img src="/app/icon.svg" alt="" width="72" height="72">
+        <h1 class="name">Forever Armory</h1>
+        <p class="sub">Equipo, estadísticas, talentos y hermandad de World of Warcraft: Forever, en el móvil.</p>
+      </header>
+      <div class="frame">
+        <h2 class="title">Buscar personajes</h2>
+        <input class="search-input" type="search" placeholder="Nombre o hermandad" autocomplete="off" aria-label="Nombre o hermandad">
+        <div class="search-results"></div>
+      </div>
+      <div class="frame">
+        <h2 class="title">Tu armería</h2>
+        <p class="muted" style="margin:0">Instala el addon Forever Armory, abre el uploader y escribe /farm sync en el juego. Te dará tu enlace privado y un QR para el móvil.</p>
+      </div>`;
+    bindSearch(app);
+  }
+
+  async function loadPublic(id) {
+    const res = await getJson(`/api/public/${encodeURIComponent(id)}`);
+    state.viewing = { type: 'public', id };
+    state.data = res.snapshot;
+    state.current = res.character;
+    state.tab = 'gear';
+    closeSheet();
+    render();
+    setTab('gear');
+    loadTrees();
+  }
+
+  // ---------- Compartir como imagen ----------
+  const loadImg = (src) => new Promise((resolve) => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+
+  function frameRect(ctx, x, y, w, h) {
+    ctx.fillStyle = '#120b07'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
+    ctx.strokeStyle = '#6b5329'; ctx.lineWidth = 2; ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
+  }
+
+  function iconAt(ctx, img, x, y, size, color) {
+    ctx.fillStyle = '#0a0705'; ctx.fillRect(x, y, size, size);
+    if (img) ctx.drawImage(img, x, y, size, size);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 4; ctx.strokeRect(x - 1, y - 1, size + 2, size + 2);
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
+  }
+
+  function fitText(ctx, text, max) {
+    if (ctx.measureText(text).width <= max) return text;
+    let t = text;
+    while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+    return `${t}…`;
+  }
+
+  function wrap(ctx, text, max) {
+    const words = String(text).split(/\s+/); const lines = []; let line = '';
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > max && line) { lines.push(line); line = w; } else line = test;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  const plain = (s) => String(s || '').replace(/\|A:coin-gold[^|]*\|a/g, ' o').replace(/\|A:coin-silver[^|]*\|a/g, ' p').replace(/\|A:coin-copper[^|]*\|a/g, ' c')
+    .replace(/\|A:[^|]*\|a|\|T[^|]*\|t/g, '').replace(/\|c[0-9a-f]{8}|\|r/gi, '').replace(/\|n/g, ' ');
+  const QCOL = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee', '#ff8000', '#e6cc80', '#00ccff'];
+
+  async function shareCanvas(canvas, filename, title) {
+    const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+    if (!blob) return;
+    const file = new File([blob], filename, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  async function shareItem(slot) {
+    const i = state.data?.gear?.[slot];
+    if (!i) return;
+    await document.fonts.ready;
+    const W = 900; const pad = 36; const iconS = 96; const textX = pad + iconS + 28; const maxW = W - textX - pad;
+    const probe = document.createElement('canvas').getContext('2d');
+    const lines = arr(i.tooltip).length ? arr(i.tooltip) : [{ l: i.name }];
+    const rows = [];
+    lines.forEach((l, idx) => {
+      probe.font = idx === 0 ? '700 38px "Open Sans"' : '400 30px "Open Sans"';
+      const right = l.r ? plain(l.r) : '';
+      const avail = right ? maxW - probe.measureText(right).width - 24 : maxW;
+      wrap(probe, plain(l.l), avail).forEach((t, k) => rows.push({ t, r: k === 0 ? right : '', c: idx === 0 ? QCOL[i.quality ?? 1] : hex(l.lc, '#ffffff'), rc: hex(l.rc, '#ffffff'), big: idx === 0 }));
+    });
+    const H = Math.max(pad * 2 + iconS, pad + rows.reduce((h, r) => h + (r.big ? 50 : 40), 0) + pad) + 56;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#170e09'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(8,10,32,0.97)'; ctx.fillRect(8, 8, W - 16, H - 64);
+    ctx.strokeStyle = '#8f8f8f'; ctx.lineWidth = 3; ctx.strokeRect(9, 9, W - 18, H - 66);
+    iconAt(ctx, await loadImg(icon(i.info?.icon)), pad, pad, iconS, QCOL[i.quality ?? 1]);
+    let y = pad + 38;
+    for (const r of rows) {
+      ctx.font = r.big ? '700 38px "Open Sans"' : '400 30px "Open Sans"';
+      ctx.fillStyle = r.c; ctx.textAlign = 'left'; ctx.fillText(r.t, textX, y);
+      if (r.r) { ctx.fillStyle = r.rc; ctx.textAlign = 'right'; ctx.fillText(r.r, W - pad, y); }
+      y += r.big ? 50 : 40;
+    }
+    ctx.textAlign = 'left'; ctx.font = '700 24px Cinzel'; ctx.fillStyle = '#ffd100';
+    ctx.fillText(state.current?.name || '', 20, H - 22);
+    ctx.textAlign = 'right'; ctx.font = '400 22px "Open Sans"'; ctx.fillStyle = '#8a7a5f';
+    ctx.fillText('Forever Armory · armory.bahiga.es', W - 20, H - 22);
+    await shareCanvas(cv, `${(i.name || 'objeto').replace(/[^\p{L}\p{N}]+/gu, '-')}.png`, i.name);
+  }
+
+  async function shareCharacter() {
+    const d = state.data; const c = state.current;
+    if (!d || !c) return;
+    await document.fonts.ready;
+    const W = 1080; const H = 1350; const pad = 48;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(W / 2, -100, 50, W / 2, -100, 900);
+    g.addColorStop(0, 'rgba(160,82,24,0.45)'); g.addColorStop(1, 'rgba(23,14,9,0)');
+    ctx.fillStyle = '#170e09'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    // Cabecera
+    const cls = CLASS_COLORS[c.class?.file] || '#ebdec2';
+    iconAt(ctx, await loadImg(classIcon(c.class?.file)), pad, pad, 120, '#a88b4a');
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffd100'; ctx.font = '700 64px Cinzel';
+    ctx.fillText(fitText(ctx, c.name, W - pad * 2 - 150 - 220), pad + 150, pad + 62);
+    ctx.font = '400 32px "Open Sans"'; ctx.fillStyle = '#b8a888';
+    const sub = `Nivel ${c.level ?? '?'} · ${c.race?.name || ''} `;
+    ctx.fillText(sub, pad + 150, pad + 108);
+    ctx.fillStyle = cls; ctx.font = '700 32px "Open Sans"'; ctx.fillText(c.class?.name || '', pad + 150 + ctx.measureText(sub).width, pad + 108);
+    if (c.guild?.name) { ctx.font = '400 26px "Open Sans"'; ctx.fillStyle = '#8a7a5f'; ctx.fillText(`<${c.guild.name}>`, pad + 150, pad + 146); }
+    const avg = avgItemLevel(d.gear);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#ffd100'; ctx.font = '700 84px Cinzel';
+    ctx.fillText(avg ? fmt(avg, 1) : '—', W - pad, pad + 84);
+    ctx.font = '600 22px "Open Sans"'; ctx.fillStyle = '#8a7a5f'; ctx.fillText('NIVEL DE OBJETO', W - pad, pad + 120);
+
+    // Equipo
+    const top = 250; frameRect(ctx, pad - 12, top - 12, W - pad * 2 + 24, 900);
+    const gear = d.gear || {};
+    const rowH = 92; const iconS = 72; const colW = (W - pad * 2) / 2;
+    const drawItem = async (slot, x, y, right) => {
+      const it = gear[slot];
+      const q = it ? QCOL[it.quality ?? 1] : '#3a2e1c';
+      const ix = right ? x + colW - iconS - 12 : x + 12;
+      iconAt(ctx, it ? await loadImg(icon(it.info?.icon)) : null, ix, y, iconS, q);
+      ctx.textAlign = right ? 'right' : 'left';
+      const tx = right ? ix - 18 : ix + iconS + 18;
+      ctx.font = '600 28px "Open Sans"'; ctx.fillStyle = it ? q : '#5a4a32';
+      ctx.fillText(fitText(ctx, it ? it.name : SLOT[slot], colW - iconS - 48), tx, y + 32);
+      ctx.font = '400 22px "Open Sans"'; ctx.fillStyle = '#8a7a5f';
+      ctx.fillText(it ? `${SLOT[slot]}${it.itemLevel > 0 ? ` · ${it.itemLevel}` : ''}` : '', tx, y + 62);
+    };
+    for (let k = 0; k < 8; k++) {
+      await drawItem(LEFT[k], pad, top + 8 + k * rowH, false);
+      await drawItem(RIGHT[k], pad + colW, top + 8 + k * rowH, true);
+    }
+    const wy = top + 8 + 8 * rowH + 20;
+    ctx.strokeStyle = 'rgba(168,139,74,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pad + 20, wy - 10); ctx.lineTo(W - pad - 20, wy - 10); ctx.stroke();
+    for (let k = 0; k < 3; k++) {
+      const it = gear[BOTTOM[k]]; const cx = pad + (W - pad * 2) * (k + 0.5) / 3;
+      iconAt(ctx, it ? await loadImg(icon(it.info?.icon)) : null, cx - iconS / 2, wy, iconS, it ? QCOL[it.quality ?? 1] : '#3a2e1c');
+      ctx.textAlign = 'center'; ctx.font = '600 24px "Open Sans"'; ctx.fillStyle = it ? QCOL[it.quality ?? 1] : '#5a4a32';
+      ctx.fillText(fitText(ctx, it ? it.name : SLOT[BOTTOM[k]], (W - pad * 2) / 3 - 20), cx, wy + iconS + 34);
+    }
+
+    // Pie: talentos y web
+    const tr = arr(d.talents?.trees)[0]; const def = tr && state.trees[tr.treeId];
+    let talents = '';
+    if (tr && def && !def.error) {
+      const branches = splitBranches(arr(def.nodes).filter((n) => n.x != null));
+      const names = BRANCHES[c.class?.file] || [];
+      talents = branches.map((b, k) => `${b.reduce((s2, n) => s2 + ((tr.nodes || {})[n.id]?.rank || 0), 0)} ${branches.length === names.length ? names[k] : ''}`.trim()).join('  ·  ');
+    }
+    ctx.textAlign = 'left'; ctx.font = '600 30px "Open Sans"'; ctx.fillStyle = '#ffd100';
+    if (talents) ctx.fillText(`Talentos: ${talents}`, pad, H - 70);
+    ctx.font = '400 24px "Open Sans"'; ctx.fillStyle = '#8a7a5f';
+    ctx.fillText('Forever Armory · armory.bahiga.es', pad, H - 30);
+    await shareCanvas(cv, `${c.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.png`, c.name);
+  }
+
   // ---------- Hoja de detalle ----------
   const sheet = $('#sheet');
   const sheetBg = $('#sheet-bg');
@@ -372,7 +617,11 @@
       ${l.r ? `<span class="r" style="color:${hex(l.rc, '#ffffff')}">${wowText(l.r)}</span>` : ''}</div>`).join('');
     openSheet(`<div class="tt-head">${slotHtml(i, slot).replace('<button', '<span').replace('</button>', '</span>')}
       <div class="tt">${lines}</div></div>
-      ${i.tooltipFromCache ? '<p class="hint">Texto guardado de una captura anterior.</p>' : ''}`);
+      ${i.tooltipFromCache ? '<p class="hint">Texto guardado de una captura anterior.</p>' : ''}
+      <div class="actions">
+        ${i.itemId ? `<a class="btn" href="${wowhead('item', i.itemId)}" target="_blank" rel="noopener">Ver en Wowhead</a>` : ''}
+        <button class="btn" data-share-item="${slot}">Compartir imagen</button>
+      </div>`);
   }
 
   function talentSheet(treeId, nodeId) {
@@ -389,15 +638,20 @@
         <div class="tt"><div class="ln"><span style="color:var(--q1)">${esc(e.name || 'Talento')}</span></div>
         <div class="ln"><span class="muted">Rango ${pick ? pick.rank : 0}/${e.maxRanks || n.maxRanks || 1}</span></div></div>
       </div>
-      ${e.desc ? `<p class="tt-desc">${wowText(e.desc)}</p>` : ''}`).join('<hr style="border:0;border-top:1px solid #555;margin:1rem 0">'));
+      ${e.desc ? `<p class="tt-desc">${wowText(e.desc)}</p>` : ''}
+      ${e.spellId ? `<div class="actions"><a class="btn" href="${wowhead('spell', e.spellId)}" target="_blank" rel="noopener">Ver en Wowhead</a></div>` : ''}`).join('<hr style="border:0;border-top:1px solid #555;margin:1rem 0">'));
   }
 
   // ---------- Render ----------
   function render() {
     const d = state.data;
     const c = state.current;
-    app.innerHTML = header(d, c) + gearPanel(d, c) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + guildPanel();
+    const showGuild = !!state.me && state.viewing?.type !== 'public';
+    if (!showGuild && state.tab === 'guild') state.tab = 'gear';
+    app.innerHTML = header(d, c) + gearPanel(d, c) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + (showGuild ? guildPanel() : '');
     $('#tabs').hidden = false;
+    $('[data-tab="guild"]').hidden = !showGuild;
+    $('#tabs').style.gridTemplateColumns = `repeat(${showGuild ? 5 : 4}, 1fr)`;
     document.querySelectorAll('[data-wow]').forEach((img) => { if (!img.src) img.src = wowIcon(img.dataset.wow); });
 
     document.title = `${c.name} · Forever Armory`;
@@ -414,7 +668,17 @@
     const tab = e.target.closest('.tab');
     if (tab) return setTab(tab.dataset.tab);
     if (e.target.closest('[data-open="chars"]')) return charsSheet();
+    if (e.target.closest('[data-open="search"]')) return searchSheet();
+    if (e.target.closest('[data-share-char]')) return shareCharacter();
+    const si = e.target.closest('[data-share-item]');
+    if (si) return shareItem(si.dataset.shareItem);
+    const pub = e.target.closest('[data-public]');
+    if (pub) {
+      if (!publicId && !publicCharId) { location.href = `/p/${pub.dataset.public}`; return; }
+      return loadPublic(pub.dataset.public);
+    }
     if (e.target.closest('[data-back]')) return loadCharacter();
+    if (e.target.closest('a.btn')) return;
     const gf = e.target.closest('[data-gfilter]');
     if (gf) { state.guildFilter = gf.dataset.gfilter; return render(); }
     const mem = e.target.closest('[data-member]');
@@ -476,7 +740,11 @@
   }
 
   async function start() {
-    if (!publicId) return showState('Forever Armory', 'Abre el enlace de tu armería que te da el uploader.');
+    if (publicCharId) {
+      try { await loadPublic(publicCharId); } catch { showState('Perfil no disponible', 'Este personaje no existe o su dueño lo ha hecho privado.'); }
+      return;
+    }
+    if (!publicId) return home();
     $('#manifest').href = `/a/${publicId}/manifest.webmanifest`;
     try {
       const res = await getJson(`/api/a/${publicId}`);

@@ -16,3 +16,7 @@
 - Hermandad: lista de miembros del juego cruzada con quienes usan el addon; ficha de compañeros visible solo dentro de la hermandad.
 - Web con el lenguaje visual de WoW (paleta de Blizzard, marcos, paperdoll como la armería).
 - Nombre y apellido de Forever; personaje identificado por GUID.
+- Enlaces a Wowhead Forever en objetos y talentos.
+- Compartir como imagen: un objeto con su tooltip o el personaje completo.
+- Perfil público opcional (/farm publico), buscador por nombre o hermandad y página /p/{id} con vista previa al compartir.
+- Iconos guardados en el servidor la primera vez que se piden.
