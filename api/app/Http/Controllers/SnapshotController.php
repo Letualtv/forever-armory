@@ -82,6 +82,11 @@ class SnapshotController extends Controller
             return;
         }
 
+        // Captura vacía (el addon 0.1 guardaba una al cerrar sesión con todo a 0).
+        if (empty($payload['gear']) && (int) Arr::get($payload, 'stats.health', 0) === 0) {
+            return;
+        }
+
         $fingerprint = $this->fingerprint($payload);
         $changed = $character->fingerprint !== $fingerprint;
 

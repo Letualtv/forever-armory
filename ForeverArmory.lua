@@ -454,6 +454,12 @@ local function Snapshot(reason)
     talents = GetTalentsCached(),
   }
 
+  -- Captura vacía (personaje aún sin cargar o ya descargado): no pisamos la buena.
+  local hasGear = next(snap.gear) ~= nil
+  if not hasGear and not (snap.stats.health and snap.stats.health > 0) then
+    return ForeverArmoryDB.characters[key] or snap
+  end
+
   ForeverArmoryDB.characters[key] = snap
   ForeverArmoryDB.lastSaved = snap.capturedAt
   return snap
@@ -508,8 +514,8 @@ frame:SetScript("OnEvent", function(_, event)
     if after then after(4, function() QueueSnapshot("login") end) else QueueSnapshot("login") end
     Print("cargado (" .. GetVersion() .. "). Escribe /farm para ver los comandos.")
   elseif event == "PLAYER_LOGOUT" then
-    -- Si sales en combate nos quedamos con la última captura buena.
-    if not InCombat() then Snapshot("logout") end
+    -- Al salir, el juego ya ha descargado el personaje y todo vale 0:
+    -- nos quedamos con la última captura buena (WoW escribe el archivo igualmente).
   elseif event == "PLAYER_REGEN_ENABLED" then
     if afterCombat then afterCombat = false; QueueSnapshot("combat_end") end
   else

@@ -204,6 +204,18 @@ class ArmoryApiTest extends TestCase
         ], 'esto no es gzip')->assertStatus(400);
     }
 
+    public function test_ignora_capturas_vacias_al_cerrar_sesion(): void
+    {
+        $this->upload([$this->character(['capturedAt' => 1000, 'stats' => ['health' => 2875]])]);
+        $vacia = $this->character(['capturedAt' => 2000, 'stats' => ['health' => 0]]);
+        $vacia['gear'] = [];
+        $publicId = $this->upload([$vacia])->json('publicId');
+
+        $this->getJson("/api/a/{$publicId}/Earthshock/Letual")
+            ->assertJsonPath('snapshot.gear.1.name', 'Yelmo de Videntesal')
+            ->assertJsonPath('character.capturedAt', 1000);
+    }
+
     public function test_iconos(): void
     {
         $dir = sys_get_temp_dir().'/fa-icons-'.uniqid();
