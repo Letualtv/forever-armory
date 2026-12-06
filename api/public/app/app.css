@@ -96,7 +96,7 @@ img { display: block; }
   display: flex; flex-direction: column; align-items: center; text-align: center;
   padding: 0.5rem 0 1.25rem; margin: 0; background: none;
 }
-.who { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; text-align: center; min-width: 0; max-width: 100%; }
+.who { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; text-align: center; min-width: 0; width: 100%; padding: 0 0.5rem; }
 .who[disabled] { cursor: default; }
 .pframe {
   position: relative; flex: none;
@@ -119,9 +119,9 @@ img { display: block; }
 .id { display: block; min-width: 0; max-width: 100%; }
 .name {
   display: block; margin: 0.25rem 0 0;
-  font: 700 1.75rem/1.1 var(--display);
-  color: var(--sand-hi); letter-spacing: 0.02em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 clamp(1.25rem, 6vw, 1.625rem)/1.15 var(--display);
+  color: var(--sand-hi); letter-spacing: 0.01em;
+  white-space: normal; text-wrap: balance; overflow-wrap: anywhere;
 }
 .sub { display: block; margin-top: 0.25rem; color: var(--parchment-2); font-size: 0.9375rem; }
 .sub .cls { color: var(--class, var(--parchment)); font-weight: 600; }
@@ -412,7 +412,7 @@ img { display: block; }
 .tab {
   position: relative; min-height: 3.25rem; border-radius: 0.75rem;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem;
-  font-size: 0.65rem; font-weight: 600; color: var(--parchment-3);
+  font-size: clamp(0.5625rem, 2.6vw, 0.6875rem); font-weight: 600; color: var(--parchment-3);
   transition: color 150ms ease-out, background-color 150ms ease-out;
 }
 .tab-ic {
