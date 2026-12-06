@@ -276,6 +276,8 @@ class ArmoryApiTest extends TestCase
         $this->upload([$this->character(['capturedAt' => 2000, 'public' => true, 'guild' => ['name' => 'Los Golosos']])]);
         $id = $this->getJson('/api/search?q=Let')->assertJsonCount(1, 'results')->json('results.0.id');
         $this->getJson('/api/search?q=golosos')->assertJsonCount(1, 'results');
+        $this->getJson('/api/search?q=letual earth')->assertJsonCount(1, 'results');
+        $this->getJson('/api/search?q=letual nadie')->assertJsonCount(0, 'results');
         $this->getJson('/api/search?q=x')->assertJsonCount(0, 'results');
 
         $this->getJson("/api/public/{$id}")->assertOk()->assertJsonPath('snapshot.gear.1.name', 'Yelmo de Videntesal');

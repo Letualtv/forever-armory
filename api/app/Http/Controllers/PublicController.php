@@ -17,14 +17,21 @@ class PublicController extends Controller
             return response()->json(['results' => []]);
         }
 
-        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $q).'%';
+        // Cada palabra debe aparecer en el nombre, el apellido o la hermandad
+        // ("nipego nicuro", "nicuro", "ford mondeo"...).
+        $words = array_slice(preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY), 0, 4);
 
-        $results = Character::with('guild')
-            ->where('is_public', true)
-            ->where(function ($w) use ($like) {
+        $query = Character::with('guild')->where('is_public', true);
+        foreach ($words as $word) {
+            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $word).'%';
+            $query->where(function ($w) use ($like) {
                 $w->where('name', 'like', $like)
+                    ->orWhere('realm', 'like', $like)
                     ->orWhereHas('guild', fn ($g) => $g->where('name', 'like', $like));
-            })
+            });
+        }
+
+        $results = $query
             ->orderByDesc('level')->orderBy('name')
             ->limit(25)
             ->get()

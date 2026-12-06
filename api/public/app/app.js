@@ -59,7 +59,12 @@
   // Iconos originales de WoW por nombre (misma CDN que usa el servidor para los objetos)
   // Servidos por el propio servidor (los descarga y guarda la primera vez)
   const wowIcon = (name) => `/api/icons/name/${name}.jpg`;
-  const classIcon = (file) => wowIcon(`classicon_${String(file || 'warrior').toLowerCase()}`);
+  const CLASSES = ['warrior', 'paladin', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid', 'deathknight'];
+  // Retratos: icono de clase del cliente reescalado a 256 px (el original es de 64 y se pixela)
+  const classIcon = (file) => {
+    const c = String(file || 'warrior').toLowerCase();
+    return CLASSES.includes(c) ? `/app/classes/${c}.jpg` : wowIcon(`classicon_${c}`);
+  };
 
   function slotHtml(item, slot, { small = false } = {}) {
     const q = item ? `var(--q${item.quality ?? 1})` : '';
@@ -133,7 +138,7 @@
     openSheet(`<h2 class="sheet-title">Personajes</h2><ul class="chars">${state.list.map((p) => {
       const cur = p.realm === state.current.realm && p.name === state.current.name;
       return `<li><button class="char" data-char="${esc(p.realm)}/${esc(p.name)}" aria-current="${cur}" style="--class:${CLASS_COLORS[p.class?.file] || 'var(--parchment)'}">
-        ${portrait(p.class?.file, p.level)}
+        ${portrait(p.class?.file)}
         <span><b>${esc(p.name)}</b><span>Nivel ${esc(p.level ?? '?')} · ${esc(p.class?.name || '')}</span></span>
       </button></li>`;
     }).join('')}</ul>`);
@@ -247,6 +252,41 @@
     return `<section class="panel ${state.tab === 'profs' ? 'on' : ''}" data-panel="profs" role="tabpanel">
       ${block(primary, 'Principales')}${block(secondary, 'Secundarias')}
       ${skills.length ? '' : '<p class="state">Sin profesiones.</p>'}
+    </section>`;
+  }
+
+  // Niveles de reputación con los colores del juego
+  const STANDING = ['', 'Odiado', 'Hostil', 'Antipático', 'Neutral', 'Amistoso', 'Honorable', 'Reverenciado', 'Exaltado'];
+  const STANDING_COLOR = ['', '#cc2222', '#ff2020', '#ee6622', '#e8d44d', '#3ee03e', '#00d68f', '#00c8c8', '#3fc7eb'];
+
+  function repPanel(d) {
+    const open = state.tab === 'rep' ? 'on' : '';
+    const reps = arr(d.reputation).filter((r) => r.name && r.standing);
+    if (!reps.length) {
+      return `<section class="panel ${open}" data-panel="rep" role="tabpanel"><p class="state">Sin datos de reputación. Actualiza el addon y haz /farm sync.</p></section>`;
+    }
+    const groups = [];
+    for (const r of reps) {
+      const key = r.group || 'Otras';
+      let g = groups.find((x) => x.name === key);
+      if (!g) { g = { name: key, list: [] }; groups.push(g); }
+      g.list.push(r);
+    }
+    const row = (r) => {
+      const span = (r.max ?? 0) - (r.min ?? 0);
+      const cur = (r.value ?? 0) - (r.min ?? 0);
+      const pct = span > 0 ? Math.max(0, Math.min(100, (cur / span) * 100)) : 100;
+      const col = STANDING_COLOR[r.standing] || 'var(--sand)';
+      return `<div class="prof rep">
+        <div>
+          <div class="prof-top"><span>${esc(r.name)}</span><span class="num" style="color:${col}">${esc(r.label || STANDING[r.standing] || '')}</span></div>
+          <div class="bar" role="progressbar" aria-valuenow="${cur}" aria-valuemin="0" aria-valuemax="${span}" aria-label="${esc(r.name)}"><i style="width:${pct}%;background:${col}"></i></div>
+          ${span > 0 && r.standing < 8 ? `<div class="faint num" style="font-size:0.75rem;margin-top:0.25rem">${fmt(cur)} / ${fmt(span)}</div>` : ''}
+        </div>
+      </div>`;
+    };
+    return `<section class="panel ${open}" data-panel="rep" role="tabpanel">
+      ${groups.map((g) => `<div class="frame"><h2 class="title">${esc(g.name)}</h2>${g.list.map(row).join('')}</div>`).join('')}
     </section>`;
   }
 
@@ -374,10 +414,27 @@
   }
 
   // ---------- Buscador de perfiles públicos ----------
+  const norm = (t) => String(t || '').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function ownMatches(q) {
+    const words = norm(q).split(/\s+/).filter(Boolean);
+    return state.list.filter((p) => {
+      const hay = norm(`${p.name} ${p.realm} ${p.guild?.name || ''}`);
+      return words.every((w) => hay.includes(w));
+    });
+  }
+
   function searchHtml(results, q) {
-    if (!q || q.length < 2) return '<p class="hint" style="text-align:center">Escribe al menos 2 letras. Solo salen los personajes que sus dueños han hecho públicos con /farm publico.</p>';
-    if (!results.length) return '<p class="hint" style="text-align:center">Nadie con ese nombre o hermandad.</p>';
-    return results.map((r) => `<button class="mem" data-public="${r.id}" style="--cc:${CLASS_COLORS[r.class?.file] || 'var(--parchment)'}">
+    if (!q || q.length < 2) return `<p class="hint" style="text-align:center">Escribe al menos 2 letras.${state.list.length ? ' Salen tus personajes y' : ' Salen'} los perfiles que sus dueños han hecho públicos con /farm publico.</p>`;
+    const own = ownMatches(q);
+    const ownKeys = new Set(own.map((p) => `${p.name}|${p.realm}`));
+    const others = results.filter((r) => !ownKeys.has(`${r.name}|${r.realm}`));
+    if (!own.length && !others.length) return '<p class="hint" style="text-align:center">Nadie con ese nombre o hermandad. Si es de otro jugador, tiene que activar /farm publico.</p>';
+    const mine = own.map((p) => `<button class="mem" data-char="${esc(p.realm)}/${esc(p.name)}" style="--cc:${CLASS_COLORS[p.class?.file] || 'var(--parchment)'}">
+      <span class="slot" style="--q:${CLASS_COLORS[p.class?.file] || '#4a3c25'}"><img src="${classIcon(p.class?.file)}" alt="" loading="lazy" onerror="this.remove()"></span>
+      <span class="who2"><b>${esc(p.name)}${p.realm && p.realm !== 'Forever' ? ` ${esc(p.realm)}` : ''}</b><span>Nivel ${esc(p.level ?? '?')} · ${esc(p.class?.name || '')}</span></span>
+      <span class="side2">Tuyo</span>
+    </button>`).join('');
+    return mine + others.map((r) => `<button class="mem" data-public="${r.id}" style="--cc:${CLASS_COLORS[r.class?.file] || 'var(--parchment)'}">
       <span class="slot" style="--q:${CLASS_COLORS[r.class?.file] || '#4a3c25'}"><img src="${classIcon(r.class?.file)}" alt="" loading="lazy" onerror="this.remove()"></span>
       <span class="who2"><b>${esc(r.name)}</b><span>Nivel ${esc(r.level ?? '?')} · ${esc(r.class?.name || '')}${r.guild?.name ? ` · &lt;${esc(r.guild.name)}&gt;` : ''}</span></span>
       <span class="side2">${r.avgItemLevel ? `<b class="num">${fmt(r.avgItemLevel, 1)}</b>Nivel obj.` : ''}</span>
@@ -422,7 +479,7 @@
     $('#tabs').hidden = true;
     app.innerHTML = `<header class="home">
         <img class="mark" src="/app/icons/mark.svg" alt="" width="88" height="108">
-        <h1 class="name">Forever Armory</h1>
+        <h1 class="name wordmark">Forever Armory</h1>
         <p class="sub">Tu personaje de World of Warcraft: Forever en el móvil: equipo, estadísticas, talentos, profesiones y hermandad.</p>
         <div class="actions"><a class="btn" href="${REPO}/releases/latest" target="_blank" rel="noopener">Descargar el addon</a></div>
       </header>
@@ -503,17 +560,44 @@
 
   // Pie con la marca: escudo + nombre + web
   async function brandAt(ctx, x, y, h, align = 'left') {
+    try { await document.fonts.load('400 30px Metamorphous'); } catch { /* sigue con la fuente de reserva */ }
     const mark = await loadImg('/app/icons/mark.svg');
     const mw = h;
-    ctx.font = `700 ${Math.round(h * 0.34)}px Cinzel`;
+    ctx.font = `400 ${Math.round(h * 0.44)}px Metamorphous`;
     const t1 = 'Forever Armory';
-    const tw = ctx.measureText(t1.toUpperCase()).width;
+    const tw = ctx.measureText(t1).width;
     const x0 = align === 'right' ? x - mw - 14 - tw : x;
     if (mark) ctx.drawImage(mark, x0, y, mw, h);
-    ctx.textAlign = 'left'; ctx.fillStyle = '#c5ad7f';
-    ctx.fillText(t1.toUpperCase(), x0 + mw + 14, y + h * 0.52);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#c5ad7f'; ctx.strokeStyle = '#c5ad7f'; ctx.lineWidth = h * 0.016;
+    ctx.fillText(t1, x0 + mw + 14, y + h * 0.54); ctx.strokeText(t1, x0 + mw + 14, y + h * 0.54);
     ctx.font = `400 ${Math.round(h * 0.3)}px "Open Sans"`; ctx.fillStyle = '#8a7a5f';
     ctx.fillText('armory.bahiga.es', x0 + mw + 14, y + h * 0.9);
+  }
+
+  const COIN_COL = { g: ['#fff3b0', '#f2c230', '#a77c0a'], s: ['#ffffff', '#c9ced6', '#7d848f'], c: ['#ffd2a6', '#c8712f', '#7a3d10'] };
+  function richWidth(ctx, text) {
+    const size = parseInt(ctx.font.match(/(\d+)px/)[1], 10);
+    return String(text).split(/\u0001[gsc]/).reduce((w, part) => w + ctx.measureText(part).width, 0)
+      + (String(text).match(/\u0001[gsc]/g) || []).length * size * 0.85;
+  }
+  function drawRich(ctx, text, x, y) {
+    const size = parseInt(ctx.font.match(/(\d+)px/)[1], 10);
+    const align = ctx.textAlign; const color = ctx.fillStyle;
+    let cx = align === 'right' ? x - richWidth(ctx, text) : x;
+    ctx.textAlign = 'left';
+    for (const tok of String(text).split(/(\u0001[gsc])/)) {
+      if (!tok) continue;
+      if (tok[0] === '\u0001') {
+        const r = size * 0.32; const px = cx + size * 0.08 + r; const py = y - size * 0.32;
+        const [a, b, c] = COIN_COL[tok[1]];
+        const g = ctx.createRadialGradient(px - r * 0.3, py - r * 0.4, 0, px, py, r);
+        g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, c);
+        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = color; cx += size * 0.85;
+      } else { ctx.fillText(tok, cx, y); cx += ctx.measureText(tok).width; }
+    }
+    ctx.textAlign = align;
   }
 
   function fitText(ctx, text, max) {
@@ -527,13 +611,14 @@
     const words = String(text).split(/\s+/); const lines = []; let line = '';
     for (const w of words) {
       const test = line ? `${line} ${w}` : w;
-      if (ctx.measureText(test).width > max && line) { lines.push(line); line = w; } else line = test;
+      if (richWidth(ctx, test) > max && line) { lines.push(line); line = w; } else line = test;
     }
     if (line) lines.push(line);
     return lines;
   }
 
-  const plain = (s) => String(s || '').replace(/\|A:coin-gold[^|]*\|a/g, ' o').replace(/\|A:coin-silver[^|]*\|a/g, ' p').replace(/\|A:coin-copper[^|]*\|a/g, ' c')
+  // Las monedas se marcan como \u0001g / \u0001s / \u0001c y se dibujan como círculos
+  const plain = (s) => String(s || '').replace(/\|A:coin-gold[^|]*\|a/g, '\u0001g').replace(/\|A:coin-silver[^|]*\|a/g, '\u0001s').replace(/\|A:coin-copper[^|]*\|a/g, '\u0001c')
     .replace(/\|A:[^|]*\|a|\|T[^|]*\|t/g, '').replace(/\|c[0-9a-f]{8}|\|r/gi, '').replace(/\|n/g, ' ');
   const QCOL = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee', '#ff8000', '#e6cc80', '#00ccff'];
 
@@ -566,7 +651,7 @@
     lines.forEach((l, idx) => {
       probe.font = idx === 0 ? '700 38px "Open Sans"' : '400 30px "Open Sans"';
       const right = l.r ? plain(l.r) : '';
-      const avail = right ? maxW - probe.measureText(right).width - 24 : maxW;
+      const avail = right ? maxW - richWidth(probe, right) - 24 : maxW;
       wrap(probe, plain(l.l), avail).forEach((t, k) => rows.push({ t, r: k === 0 ? right : '', c: idx === 0 ? QCOL[i.quality ?? 1] : hex(l.lc, '#ffffff'), rc: hex(l.rc, '#ffffff'), big: idx === 0 }));
     });
     const H = Math.max(pad * 2 + iconS, pad + rows.reduce((h, r) => h + (r.big ? 50 : 40), 0) + pad) + 110;
@@ -580,8 +665,8 @@
     let y = pad + 42;
     for (const r of rows) {
       ctx.font = r.big ? '700 38px "Open Sans"' : '400 30px "Open Sans"';
-      ctx.fillStyle = r.c; ctx.textAlign = 'left'; ctx.fillText(r.t, textX, y);
-      if (r.r) { ctx.fillStyle = r.rc; ctx.textAlign = 'right'; ctx.fillText(r.r, W - pad, y); }
+      ctx.fillStyle = r.c; ctx.textAlign = 'left'; drawRich(ctx, r.t, textX, y);
+      if (r.r) { ctx.fillStyle = r.rc; ctx.textAlign = 'right'; drawRich(ctx, r.r, W - pad, y); }
       y += r.big ? 50 : 40;
     }
     ctx.textAlign = 'left'; ctx.font = '700 32px Cinzel'; ctx.fillStyle = '#e3cfa4';
@@ -664,8 +749,9 @@
   const sheetBg = $('#sheet-bg');
   let lastFocus = null;
 
-  function openSheet(html) {
+  function openSheet(html, tip = false) {
     $('#sheet-body').innerHTML = html;
+    sheet.classList.toggle('tip', tip);
     lastFocus = document.activeElement;
     sheet.classList.add('on');
     sheetBg.classList.add('on');
@@ -695,7 +781,7 @@
       <div class="actions">
         ${i.itemId ? `<a class="btn" href="${wowhead('item', i.itemId)}" target="_blank" rel="noopener">Ver en Wowhead</a>` : ''}
         <button class="btn" data-share-item="${slot}">Compartir imagen</button>
-      </div>`);
+      </div>`, true);
   }
 
   function talentSheet(treeId, nodeId) {
@@ -722,10 +808,10 @@
     const c = state.current;
     const showGuild = !!state.me && state.viewing?.type !== 'public';
     if (!showGuild && state.tab === 'guild') state.tab = 'gear';
-    app.innerHTML = header(d, c) + gearPanel(d) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + (showGuild ? guildPanel() : '') + footer();
+    app.innerHTML = header(d, c) + gearPanel(d) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + repPanel(d) + (showGuild ? guildPanel() : '') + footer();
     $('#tabs').hidden = false;
     $('[data-tab="guild"]').hidden = !showGuild;
-    $('#tabs').style.gridTemplateColumns = `repeat(${showGuild ? 5 : 4}, 1fr)`;
+    $('#tabs').style.gridTemplateColumns = `repeat(${showGuild ? 6 : 5}, 1fr)`;
     document.querySelectorAll('[data-wow]').forEach((img) => { if (!img.src) img.src = wowIcon(img.dataset.wow); });
 
     document.title = `${c.name} · Forever Armory`;

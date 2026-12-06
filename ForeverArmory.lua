@@ -282,6 +282,70 @@ local function CaptureSkills()
   return skills
 end
 
+-- Reputaciones: API moderna (C_Reputation.GetFactionDataByIndex) o clásica (GetFactionInfo).
+local function CaptureReputation()
+  local reps = {}
+  local collapsed = {}
+  local modern = resolve("C_Reputation.GetNumFactions") ~= nil
+  local num = modern and call("C_Reputation.GetNumFactions") or call("GetNumFactions")
+  if not num then return reps end
+
+  -- Abre las cabeceras plegadas para ver todas las facciones y luego las deja como estaban.
+  local i = 1
+  while i <= (num or 0) and i <= 400 do
+    local header, isCollapsed
+    if modern then
+      local d = call("C_Reputation.GetFactionDataByIndex", i)
+      header, isCollapsed = d and d.isHeader, d and d.isCollapsed
+    else
+      local r = pack(call("GetFactionInfo", i))
+      header, isCollapsed = r[9], r[10]
+    end
+    if header and isCollapsed then
+      collapsed[#collapsed + 1] = i
+      if modern then call("C_Reputation.ExpandFactionHeader", i) else call("ExpandFactionHeader", i) end
+      num = modern and call("C_Reputation.GetNumFactions") or call("GetNumFactions")
+    end
+    i = i + 1
+  end
+
+  local group
+  for idx = 1, math.min(num or 0, 400) do
+    local f
+    if modern then
+      local d = call("C_Reputation.GetFactionDataByIndex", idx)
+      if d then
+        f = { name = d.name, id = d.factionID, standing = d.reaction, min = d.currentReactionThreshold,
+              max = d.nextReactionThreshold, value = d.currentStanding, header = d.isHeader,
+              hasRep = d.isHeaderWithRep, atWar = d.atWarWith, child = d.isChild }
+      end
+    else
+      local r = pack(call("GetFactionInfo", idx))
+      if r[1] then
+        f = { name = r[1], standing = r[3], min = r[4], max = r[5], value = r[6], atWar = r[7],
+              header = r[9], hasRep = r[11], child = r[13], id = r[14] }
+      end
+    end
+    if f and f.name then
+      if f.header and not f.hasRep then
+        group = f.name
+      else
+        reps[#reps + 1] = {
+          id = f.id, name = f.name, group = group, standing = f.standing,
+          label = f.standing and _G["FACTION_STANDING_LABEL" .. f.standing] or nil,
+          min = f.min, max = f.max, value = f.value, atWar = f.atWar and true or nil,
+        }
+      end
+    end
+  end
+
+  -- Vuelve a plegar (de abajo arriba para no mover los índices).
+  for k = #collapsed, 1, -1 do
+    if modern then call("C_Reputation.CollapseFactionHeader", collapsed[k]) else call("CollapseFactionHeader", collapsed[k]) end
+  end
+  return reps
+end
+
 -- Talentos modernos (C_ClassTalents / C_Traits), que es lo que usa Forever.
 local function SpellData(spellId)
   if not spellId then return nil end
@@ -457,6 +521,7 @@ local function Snapshot(reason)
     gear = CaptureGear(),
     stats = CaptureStats(),
     skills = CaptureSkills(),
+    reputation = CaptureReputation(),
     talents = GetTalentsCached(),
   }
 
