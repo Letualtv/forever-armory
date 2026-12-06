@@ -802,13 +802,31 @@
       ${e.spellId ? `<div class="actions"><a class="btn" href="${wowhead('spell', e.spellId)}" target="_blank" rel="noopener">Ver en Wowhead</a></div>` : ''}`).join('<hr style="border:0;border-top:1px solid #555;margin:1rem 0">'));
   }
 
+  // ---------- Instalar en el móvil ----------
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; if (state.data) render(); });
+  const installDismissed = () => { try { return localStorage.getItem('fa-install') === 'no'; } catch { return false; } };
+
+  function installCard() {
+    if (!publicId || standalone() || installDismissed() || state.viewing) return '';
+    if (!installEvent && !isIOS) return '';
+    return `<div class="install frame">
+      <img src="/app/icons/icon-192.png" alt="" width="40" height="40">
+      <div class="txt"><b>Instala tu armería</b><span>${isIOS ? 'Pulsa Compartir y luego «Añadir a pantalla de inicio».' : 'Ábrela como una app, a pantalla completa.'}</span></div>
+      ${isIOS ? '' : '<button class="btn" data-install>Instalar</button>'}
+      <button class="x" data-install-no aria-label="No mostrar más">✕</button>
+    </div>`;
+  }
+
   // ---------- Render ----------
   function render() {
     const d = state.data;
     const c = state.current;
     const showGuild = !!state.me && state.viewing?.type !== 'public';
     if (!showGuild && state.tab === 'guild') state.tab = 'gear';
-    app.innerHTML = header(d, c) + gearPanel(d) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + repPanel(d) + (showGuild ? guildPanel() : '') + footer();
+    app.innerHTML = header(d, c) + installCard() + gearPanel(d) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + repPanel(d) + (showGuild ? guildPanel() : '') + footer();
     $('#tabs').hidden = false;
     $('[data-tab="guild"]').hidden = !showGuild;
     $('#tabs').style.gridTemplateColumns = `repeat(${showGuild ? 6 : 5}, 1fr)`;
@@ -830,6 +848,8 @@
     if (e.target.closest('[data-open="chars"]')) return charsSheet();
     if (e.target.closest('[data-open="search"]')) return searchSheet();
     if (e.target.closest('[data-share-char]')) return shareCharacter();
+    if (e.target.closest('[data-install]') && installEvent) { installEvent.prompt(); installEvent.userChoice.finally(() => { installEvent = null; render(); }); return; }
+    if (e.target.closest('[data-install-no]')) { try { localStorage.setItem('fa-install', 'no'); } catch { /* sin almacenamiento */ } return render(); }
     const si = e.target.closest('[data-share-item]');
     if (si) return shareItem(si.dataset.shareItem);
     const pub = e.target.closest('[data-public]');
