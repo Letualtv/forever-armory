@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { parseSavedVariables } from './savedvariables.js';
 
-export const UPLOADER_VERSION = '0.1.0';
+export const UPLOADER_VERSION = '0.2.0';
 const MAX_ATTEMPTS = 4;
 
 export function readDb(file) {

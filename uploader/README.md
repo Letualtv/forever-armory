@@ -22,7 +22,7 @@ Con Node: `npm install` y `npm start -- --path "..."`.
 
 ```
 npm run mock                               # API de pruebas en http://localhost:8787
-npm start -- --file test/fixtures-ForeverArmory.lua --once
+npm start -- --api http://localhost:8787 --file test/fixtures-ForeverArmory.lua --once
 ```
 
 ## Desarrollo

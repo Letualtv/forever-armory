@@ -11,8 +11,10 @@ export const CONFIG_DIR = process.env.FOREVER_ARMORY_HOME
 const CONFIG_FILE = join(CONFIG_DIR, 'config.json');
 const STATE_FILE = join(CONFIG_DIR, 'state.json');
 
+export const DEFAULT_API = 'https://armory.bahiga.es';
+
 const DEFAULTS = {
-  apiUrl: 'http://localhost:8787',
+  apiUrl: DEFAULT_API,
   wowPath: null,
   uploadKey: null,
   publicUrl: null,
@@ -31,6 +33,8 @@ function writeJson(file, data) {
 // La primera vez se genera la clave secreta de subida (nunca se muestra en el móvil).
 export function loadConfig() {
   const cfg = { ...DEFAULTS, ...readJson(CONFIG_FILE, {}) };
+  // Configuraciones de la versión de pruebas apuntaban al servidor local
+  if (cfg.apiUrl === 'http://localhost:8787' && !process.env.FOREVER_ARMORY_API) cfg.apiUrl = DEFAULT_API;
   if (process.env.FOREVER_ARMORY_API) cfg.apiUrl = process.env.FOREVER_ARMORY_API;
   let created = false;
   if (!cfg.uploadKey) {

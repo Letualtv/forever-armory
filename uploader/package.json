@@ -1,6 +1,6 @@
 {
   "name": "forever-armory-uploader",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Sube los datos del addon Forever Armory a tu armería web",
   "type": "module",
   "bin": { "forever-armory": "src/index.js" },
