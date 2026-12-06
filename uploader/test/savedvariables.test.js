@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseSavedVariables } from '../src/savedvariables.js';
-import { pendingCharacters, pendingTrees, readCharacters } from '../src/upload.js';
+import { pendingCharacters, pendingGuilds, pendingTrees, readCharacters } from '../src/upload.js';
 
 const fixture = new URL('./fixtures-ForeverArmory.lua', import.meta.url);
 
@@ -37,4 +37,10 @@ test('árboles de talentos: solo se envían si cambia el hash', () => {
   assert.equal(pendingTrees(trees, {}).length, 1);
   assert.equal(pendingTrees(trees, { trees: { 10: '1,2|esES' } }).length, 0);
   assert.equal(pendingTrees(trees, { trees: { 10: '9|esES' } }).length, 1);
+});
+
+test('hermandad: solo se envía si la lista es más nueva', () => {
+  const guilds = [{ key: 'Forever-Golosos', name: 'Golosos', capturedAt: 10 }];
+  assert.equal(pendingGuilds(guilds, {}).length, 1);
+  assert.equal(pendingGuilds(guilds, { guilds: { 'Forever-Golosos': 10 } }).length, 0);
 });

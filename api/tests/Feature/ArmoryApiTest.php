@@ -227,6 +227,47 @@ class ArmoryApiTest extends TestCase
         $this->getJson("/api/a/{$publicId}/Forever/Letual%20Earthshock")->assertOk();
     }
 
+    public function test_hermandad_cruza_la_lista_con_los_usuarios_del_addon(): void
+    {
+        $guild = ['name' => 'Los Golosos', 'rank' => 'Oficial', 'rankIndex' => 1];
+        $roster = ['key' => 'Earthshock-Los Golosos', 'name' => 'Los Golosos', 'realm' => 'Earthshock', 'faction' => 'Alliance', 'capturedAt' => 500,
+            'members' => [
+                ['name' => 'Letual', 'rank' => 'Oficial', 'rankIndex' => 1, 'level' => 45, 'class' => 'SHAMAN', 'online' => true],
+                ['name' => 'Pepe-Lopez', 'rank' => 'Miembro', 'rankIndex' => 3, 'level' => 30, 'class' => 'WARRIOR'],
+                ['name' => 'Ana', 'rank' => 'Miembro', 'rankIndex' => 3, 'level' => 60, 'class' => 'MAGE'],
+            ]];
+        $mine = $this->upload([$this->character(['guild' => $guild])], [], null)->json('publicId');
+        $this->withToken($this->key)->postJson('/api/snapshots', ['characters' => [], 'guilds' => [$roster]])->assertOk();
+
+        // Otro jugador de la misma hermandad, con nombre y apellido
+        $otherKey = 'fa_'.str_repeat('c', 43);
+        $pepe = $this->character(['name' => 'Pepe Lopez', 'level' => 30, 'guild' => ['name' => 'Los Golosos', 'rank' => 'Miembro', 'rankIndex' => 3]]);
+        $this->upload([$pepe], [], $otherKey)->assertOk();
+
+        $res = $this->getJson("/api/a/{$mine}/Earthshock/Letual/guild")->assertOk()
+            ->assertJsonPath('guild.name', 'Los Golosos')
+            ->assertJsonPath('guild.members', 3)
+            ->assertJsonPath('guild.withAddon', 2)
+            ->assertJsonPath('members.0.name', 'Letual');
+
+        $pepeRow = collect($res->json('members'))->firstWhere('name', 'Pepe Lopez');
+        $this->assertTrue($pepeRow['addon']);
+
+        $this->getJson("/api/a/{$mine}/Earthshock/Letual/guild/{$pepeRow['id']}")
+            ->assertOk()->assertJsonPath('character.name', 'Pepe Lopez');
+    }
+
+    public function test_no_se_ve_a_miembros_de_otra_hermandad(): void
+    {
+        $mine = $this->upload([$this->character(['guild' => ['name' => 'A']])])->json('publicId');
+        $otherKey = 'fa_'.str_repeat('d', 43);
+        $this->upload([$this->character(['name' => 'Otro', 'guild' => ['name' => 'B']])], [], $otherKey);
+        $other = Character::where('name', 'Otro')->first();
+
+        $this->getJson("/api/a/{$mine}/Earthshock/Letual/guild/{$other->id}")->assertNotFound();
+        $this->getJson("/api/a/{$mine}/Earthshock/Letual/guild")->assertOk()->assertJsonPath('guild.members', 1);
+    }
+
     public function test_iconos(): void
     {
         $dir = sys_get_temp_dir().'/fa-icons-'.uniqid();

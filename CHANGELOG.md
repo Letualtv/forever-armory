@@ -13,3 +13,6 @@
 - API: historial ligero (captura completa solo si cambia equipo, nivel o talentos) y caché de tooltips sin reescrituras.
 - Web (PWA) en /a/{id}: equipo con tooltips, estadísticas, árbol de talentos y profesiones; instalable y con caché sin conexión.
 - Iconos: importación del listfile desde URL y redirección a CDN si no hay PNG local.
+- Hermandad: lista de miembros del juego cruzada con quienes usan el addon; ficha de compañeros visible solo dentro de la hermandad.
+- Web con el lenguaje visual de WoW (paleta de Blizzard, marcos, paperdoll como la armería).
+- Nombre y apellido de Forever; personaje identificado por GUID.

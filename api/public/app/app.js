@@ -37,7 +37,7 @@
   const RIGHT = [10, 6, 7, 8, 11, 12, 13, 14];
   const BOTTOM = [16, 17, 18];
 
-  const state = { list: [], current: null, data: null, trees: {}, tab: 'gear' };
+  const state = { list: [], current: null, data: null, trees: {}, tab: 'gear', guild: null, guildFilter: 'all', viewing: null, me: null };
 
   // ---------- Datos ----------
   async function getJson(url) {
@@ -92,7 +92,7 @@
   // ---------- Vistas ----------
   function header(d, c) {
     const color = CLASS_COLORS[c.class?.file] || 'var(--parchment)';
-    const many = state.list.length > 1;
+    const many = state.list.length > 1 && !state.viewing;
     return `<header class="head" style="--class:${color}">
       <button class="who" data-open="chars" ${many ? 'aria-haspopup="dialog" aria-label="Cambiar de personaje"' : 'disabled'}>
         <span class="portrait"><img src="${classIcon(c.class?.file)}" alt="" onerror="this.remove()"></span>
@@ -103,6 +103,7 @@
         ${many ? '<span class="caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>' : ''}
       </button>
       <div class="meta">${c.realm && c.realm !== 'Forever' ? `<span>${esc(c.realm)}</span>` : ''}<span>Actualizado ${esc(ago(c.capturedAt))}</span></div>
+      ${state.viewing ? `<div class="viewing"><span>Ficha de un miembro de tu hermandad</span><button data-back>Volver a ${esc(state.me?.name || 'mi personaje')}</button></div>` : ''}
     </header>`;
   }
 
@@ -303,6 +304,42 @@
       <p class="hint" style="text-align:center">Toca un talento para ver qué hace.</p></section>`;
   }
 
+  function guildPanel() {
+    const open = state.tab === 'guild' ? 'on' : '';
+    const g = state.guild;
+    if (!g) return `<section class="panel ${open}" data-panel="guild" role="tabpanel"><div class="frame"><div class="skel" style="height:6rem"></div></div></section>`;
+    if (g.none) return `<section class="panel ${open}" data-panel="guild" role="tabpanel"><p class="state">Este personaje no está en ninguna hermandad.</p></section>`;
+    const f = state.guildFilter;
+    const list = g.members.filter((m) => (f === 'addon' ? m.addon : f === 'online' ? m.online : true));
+    const ranks = [];
+    for (const m of list) {
+      const key = m.rank || 'Sin rango';
+      let r = ranks.find((x) => x.name === key);
+      if (!r) { r = { name: key, members: [] }; ranks.push(r); }
+      r.members.push(m);
+    }
+    const row = (m) => {
+      const cc = CLASS_COLORS[m.class] || 'var(--parchment)';
+      const tag = m.addon ? 'button' : 'div';
+      return `<${tag} class="mem ${m.online ? '' : 'off'}" ${m.addon ? `data-member="${m.id}" aria-label="Ver la ficha de ${esc(m.name)}"` : ''} style="--cc:${cc}">
+        <span class="slot" style="--q:${cc}"><img src="${classIcon(m.class)}" alt="" loading="lazy" onerror="this.remove()"></span>
+        <span class="who2"><b>${esc(m.name)}</b><span>${m.online ? '<i class="dot" aria-label="Conectado"></i>' : ''}Nivel ${esc(m.level ?? '?')}${m.spec ? ` · ${esc(m.spec)}` : ''}</span></span>
+        <span class="side2">${m.addon ? `<b class="num">${m.avgItemLevel ? fmt(m.avgItemLevel, 1) : '—'}</b>Ver ficha` : 'Sin addon'}</span>
+      </${tag}>`;
+    };
+    return `<section class="panel ${open}" data-panel="guild" role="tabpanel">
+      <div class="frame">
+        <h2 class="title">${esc(g.guild.name)}</h2>
+        <p class="gmeta">${fmt(g.guild.members)} miembros · ${fmt(g.guild.withAddon)} con el addon${g.guild.rosterAt ? ` · lista ${esc(ago(g.guild.rosterAt))}` : ''}</p>
+        <div class="filters" role="group" aria-label="Filtrar miembros">
+          ${[['all', 'Todos'], ['addon', 'Con addon'], ['online', 'Conectados']].map(([k, l]) => `<button class="filter" data-gfilter="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}
+        </div>
+        ${ranks.map((r) => `<h3 class="rank">${esc(r.name)}</h3>${r.members.map(row).join('')}`).join('') || '<p class="hint" style="text-align:center">Nadie con este filtro.</p>'}
+        ${g.guild.rosterAt ? '' : '<p class="hint">La lista completa aparece cuando alguien de la hermandad hace /farm sync con el addon nuevo.</p>'}
+      </div>
+    </section>`;
+  }
+
   // ---------- Hoja de detalle ----------
   const sheet = $('#sheet');
   const sheetBg = $('#sheet-bg');
@@ -359,11 +396,10 @@
   function render() {
     const d = state.data;
     const c = state.current;
-    app.innerHTML = header(d, c) + gearPanel(d, c) + statsPanel(d) + talentsPanel(d) + profsPanel(d);
+    app.innerHTML = header(d, c) + gearPanel(d, c) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + guildPanel();
     $('#tabs').hidden = false;
     document.querySelectorAll('[data-wow]').forEach((img) => { if (!img.src) img.src = wowIcon(img.dataset.wow); });
-    const specIcon = d.talents?.spec?.icon;
-    if (specIcon) $('#tab-talents-ic').src = icon(specIcon);
+
     document.title = `${c.name} · Forever Armory`;
   }
 
@@ -378,6 +414,11 @@
     const tab = e.target.closest('.tab');
     if (tab) return setTab(tab.dataset.tab);
     if (e.target.closest('[data-open="chars"]')) return charsSheet();
+    if (e.target.closest('[data-back]')) return loadCharacter();
+    const gf = e.target.closest('[data-gfilter]');
+    if (gf) { state.guildFilter = gf.dataset.gfilter; return render(); }
+    const mem = e.target.closest('[data-member]');
+    if (mem) return loadMember(mem.dataset.member);
     const chip = e.target.closest('[data-char]');
     if (chip) { closeSheet(); location.hash = chip.dataset.char; return; }
     const node = e.target.closest('.node');
@@ -390,16 +431,43 @@
     const want = decodeURIComponent(location.hash.slice(1));
     const c = state.list.find((p) => `${p.realm}/${p.name}` === want) || state.list[0];
     state.current = c;
-    const res = await getJson(`/api/a/${publicId}/${encodeURIComponent(c.realm)}/${encodeURIComponent(c.name)}`);
+    state.viewing = null;
+    const base = `/api/a/${publicId}/${encodeURIComponent(c.realm)}/${encodeURIComponent(c.name)}`;
+    const res = await getJson(base);
     state.data = res.snapshot;
     state.current = { ...c, ...res.character };
+    state.me = state.current;
+    state.guild = null;
     render();
+    loadTrees();
+    getJson(`${base}/guild`)
+      .then((g) => { state.guild = g; })
+      .catch(() => { state.guild = { none: true }; })
+      .finally(() => { if (!state.viewing) render(); });
+  }
+
+  // Ficha de un compañero de hermandad (solo lectura)
+  async function loadMember(id) {
+    const me = state.me;
+    const base = `/api/a/${publicId}/${encodeURIComponent(me.realm)}/${encodeURIComponent(me.name)}`;
+    const res = await getJson(`${base}/guild/${encodeURIComponent(id)}`);
+    state.viewing = id;
+    state.data = res.snapshot;
+    state.current = res.character;
+    state.tab = 'gear';
+    render();
+    setTab('gear');
+    loadTrees();
+  }
+
+  function loadTrees() {
+    const c = state.current;
     for (const tr of arr(state.data.talents?.trees)) {
       if (state.trees[tr.treeId]) continue;
       getJson(`/api/trees/${tr.treeId}?locale=${encodeURIComponent(state.data.client?.locale || 'esES')}`)
         .then((def) => { state.trees[tr.treeId] = def; })
         .catch(() => { state.trees[tr.treeId] = { error: true }; })
-        .finally(() => { if (state.current === c || state.current?.name === c.name) render(); });
+        .finally(() => { if (state.current === c) render(); });
     }
   }
 

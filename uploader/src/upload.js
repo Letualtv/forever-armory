@@ -2,20 +2,27 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { parseSavedVariables } from './savedvariables.js';
 
-export const UPLOADER_VERSION = '0.2.0';
+export const UPLOADER_VERSION = '0.3.0';
 const MAX_ATTEMPTS = 4;
 
 export function readDb(file) {
   const vars = parseSavedVariables(readFileSync(file, 'utf8'));
   const db = vars.ForeverArmoryDB;
-  if (!db || typeof db !== 'object') return { characters: [], trees: [] };
+  if (!db || typeof db !== 'object') return { characters: [], trees: [], guilds: [] };
   const characters = Object.entries(db.characters || {}).map(([key, snap]) => ({ key, ...snap }));
   const trees = Object.values(db.trees || {}).filter((t) => t && t.treeId);
-  return { characters, trees };
+  const guilds = Object.entries(db.guilds || {}).map(([key, g]) => ({ key, ...g })).filter((g) => g.name);
+  return { characters, trees, guilds };
 }
 
 export function readCharacters(file) {
   return readDb(file).characters;
+}
+
+// Listas de hermandad más nuevas que la última enviada.
+export function pendingGuilds(guilds, state) {
+  const sent = state.guilds || {};
+  return guilds.filter((g) => (g.capturedAt || 0) > (sent[g.key] || 0));
 }
 
 // Árboles de talentos nuevos o cambiados (por hash e idioma).
@@ -31,9 +38,9 @@ export function pendingCharacters(characters, state) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function uploadSnapshots(cfg, characters, trees = []) {
+export async function uploadSnapshots(cfg, characters, trees = [], guilds = []) {
   // Comprimido: ~50 KB de JSON se quedan en ~8 KB.
-  const body = gzipSync(JSON.stringify({ uploader: UPLOADER_VERSION, characters, trees }));
+  const body = gzipSync(JSON.stringify({ uploader: UPLOADER_VERSION, characters, trees, guilds }));
   let lastError;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {

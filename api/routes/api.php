@@ -17,6 +17,8 @@ Route::middleware('throttle:public')->group(function () {
     Route::get('/a/{publicId}', [ArmoryController::class, 'index']);
     Route::get('/a/{publicId}/{realm}/{name}', [ArmoryController::class, 'show']);
     Route::get('/a/{publicId}/{realm}/{name}/history', [ArmoryController::class, 'history']);
+    Route::get('/a/{publicId}/{realm}/{name}/guild', [ArmoryController::class, 'guild']);
+    Route::get('/a/{publicId}/{realm}/{name}/guild/{memberId}', [ArmoryController::class, 'guildMember'])->whereNumber('memberId');
     Route::get('/trees/{treeId}', [TalentTreeController::class, 'show'])->whereNumber('treeId');
     Route::get('/icons/{fileDataId}.png', [IconController::class, 'show'])->whereNumber('fileDataId');
 });

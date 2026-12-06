@@ -251,6 +251,35 @@ img { display: block; }
 .node.max .rk { color: var(--wow-gold); }
 .hint { font-size: 0.8125rem; color: var(--parchment-3); margin: 0.5rem 0 0; }
 
+/* ---------- Hermandad ---------- */
+.gmeta { margin: -0.25rem 0 0.75rem; text-align: center; font-size: 0.8125rem; color: var(--parchment-3); }
+.filters { display: flex; gap: 0.375rem; justify-content: center; margin-bottom: 0.75rem; }
+.filter {
+  padding: 0.25rem 0.75rem; border-radius: 0.1875rem; font-size: 0.8125rem;
+  border: 1px solid #4a3c25; color: var(--parchment-2); background: rgba(0, 0, 0, 0.3);
+}
+.filter[aria-pressed="true"] { border-color: var(--wow-gold); color: var(--wow-gold); }
+.rank { margin: 0.875rem 0 0.25rem; font: 700 0.75rem/1 var(--display); letter-spacing: 0.06em; color: var(--wow-gold-dim); }
+.rank:first-child { margin-top: 0; }
+.mem {
+  display: grid; grid-template-columns: 2rem 1fr auto; gap: 0.625rem; align-items: center;
+  width: 100%; text-align: left; padding: 0.375rem 0; border-top: 1px solid rgba(168, 139, 74, 0.14);
+}
+.mem .slot { --slot: 2rem; }
+.mem .who2 { min-width: 0; }
+.mem .who2 b { display: block; font-weight: 600; color: var(--cc, var(--parchment)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mem .who2 span { font-size: 0.75rem; color: var(--parchment-3); }
+.mem .side2 { text-align: right; font-size: 0.75rem; color: var(--parchment-3); }
+.mem .side2 b { display: block; font: 700 1rem/1.1 var(--display); color: var(--wow-gold); }
+.mem.off { opacity: 0.75; }
+.dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--green); margin-right: 0.25rem; box-shadow: 0 0 6px var(--green); }
+.viewing {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  margin: 0.75rem 0 0; padding: 0.5rem 0.75rem; border: 1px solid var(--frame); border-radius: 0.1875rem;
+  background: rgba(0, 0, 0, 0.35); font-size: 0.8125rem; color: var(--parchment-2);
+}
+.viewing button { color: var(--wow-gold); font-weight: 600; }
+
 /* ---------- Tooltip del juego (hoja inferior) ---------- */
 .sheet-bg {
   position: fixed; inset: 0; z-index: 20;
@@ -292,7 +321,7 @@ img { display: block; }
 /* ---------- Barra inferior (barra de acción) ---------- */
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   max-width: 32rem; margin: 0 auto;
   background: linear-gradient(180deg, #2a1b10, #0e0805);
   border-top: 2px solid var(--frame);

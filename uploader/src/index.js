@@ -6,7 +6,7 @@ import chokidar from 'chokidar';
 import qrcode from 'qrcode-terminal';
 import { loadConfig, saveConfig, loadState, saveState, CONFIG_DIR } from './config.js';
 import { findSavedVariables, savedVariablesDirs, SAVED_VARIABLES_FILE } from './wow-paths.js';
-import { readDb, pendingCharacters, pendingTrees, uploadSnapshots, UPLOADER_VERSION } from './upload.js';
+import { readDb, pendingCharacters, pendingTrees, pendingGuilds, uploadSnapshots, UPLOADER_VERSION } from './upload.js';
 
 const { values: args } = parseArgs({
   options: {
@@ -61,37 +61,41 @@ if (args.link) {
 const state = loadState();
 
 async function processFile(file) {
-  let characters, trees;
+  let characters, trees, guilds;
   try {
-    ({ characters, trees } = readDb(file));
+    ({ characters, trees, guilds } = readDb(file));
   } catch (err) {
     log(`No se pudo leer ${file}: ${err.message}`);
     return;
   }
   const pending = pendingCharacters(characters, state);
   const newTrees = pendingTrees(trees, state);
-  if (pending.length === 0 && newTrees.length === 0) {
+  const newGuilds = pendingGuilds(guilds, state);
+  if (pending.length === 0 && newTrees.length === 0 && newGuilds.length === 0) {
     log(`Sin cambios (${characters.length} personaje(s) en ${basename(join(file, '..', '..'))}).`);
     return;
   }
   const names = pending.map((c) => `${c.name} (${c.realm}, nivel ${c.level})`).join(', ')
-    + (newTrees.length ? ` + ${newTrees.length} árbol(es) de talentos` : '');
+    + (newTrees.length ? ` + ${newTrees.length} árbol(es) de talentos` : '')
+    + (newGuilds.length ? ` + hermandad (${newGuilds.map((g) => g.name).join(', ')})` : '');
 
   if (args['dry-run']) {
     const outDir = join(CONFIG_DIR, 'dry-run');
     mkdirSync(outDir, { recursive: true });
     const out = join(outDir, `snapshot-${Date.now()}.json`);
-    writeFileSync(out, JSON.stringify({ uploader: UPLOADER_VERSION, characters: pending, trees: newTrees }, null, 2));
+    writeFileSync(out, JSON.stringify({ uploader: UPLOADER_VERSION, characters: pending, trees: newTrees, guilds: newGuilds }, null, 2));
     log(`[dry-run] ${names} -> ${out}`);
     return;
   }
 
   try {
     log(`Subiendo ${names}...`);
-    const res = await uploadSnapshots(cfg, pending, newTrees);
+    const res = await uploadSnapshots(cfg, pending, newTrees, newGuilds);
     for (const c of pending) state.uploaded[c.key] = c.capturedAt;
     state.trees = state.trees || {};
     for (const t of newTrees) state.trees[t.treeId] = `${t.hash}|${t.locale}`;
+    state.guilds = state.guilds || {};
+    for (const g of newGuilds) state.guilds[g.key] = g.capturedAt;
     saveState(state);
     const firstLink = !cfg.publicUrl && res.url;
     if (res.url && res.url !== cfg.publicUrl) { cfg.publicUrl = res.url; saveConfig(cfg); }

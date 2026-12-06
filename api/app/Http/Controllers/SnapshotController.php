@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Character;
 use App\Models\CharacterSnapshot;
+use App\Models\Guild;
 use App\Models\ItemTooltip;
 use App\Models\Owner;
 use App\Models\TalentTree;
@@ -38,6 +39,11 @@ class SnapshotController extends Controller
             'trees.*.hash' => ['required', 'string', 'max:191'],
             'trees.*.locale' => ['required', 'string', 'max:8'],
             'trees.*.nodes' => ['required', 'array'],
+            'guilds' => ['nullable', 'array', 'max:10'],
+            'guilds.*.name' => ['required', 'string', 'max:64'],
+            'guilds.*.realm' => ['required', 'string', 'max:64'],
+            'guilds.*.capturedAt' => ['required', 'integer', 'min:0'],
+            'guilds.*.members' => ['nullable', 'array', 'max:1000'],
         ]);
 
         $owner = DB::transaction(function () use ($key, $data, $request) {
@@ -46,6 +52,10 @@ class SnapshotController extends Controller
 
             foreach ($request->input('characters', []) as $payload) {
                 $this->storeCharacter($owner, $payload);
+            }
+
+            foreach ($request->input('guilds', []) as $guild) {
+                $this->storeRoster($guild);
             }
 
             foreach ($request->input('trees', []) as $tree) {
@@ -108,7 +118,18 @@ class SnapshotController extends Controller
             'last_captured_at' => $capturedAt,
             'current' => $payload,
             'fingerprint' => $fingerprint,
-        ])->save();
+            'avg_item_level' => $this->avgItemLevel($payload['gear'] ?? []),
+        ]);
+
+        $guildName = Arr::get($payload, 'guild.name');
+        $character->fill($guildName
+            ? [
+                'guild_id' => Guild::findOrCreateFor($payload['realm'], $guildName, Arr::get($payload, 'faction'))->id,
+                'guild_rank' => Arr::get($payload, 'guild.rank'),
+                'guild_rank_index' => Arr::get($payload, 'guild.rankIndex'),
+            ]
+            : ['guild_id' => null, 'guild_rank' => null, 'guild_rank_index' => null]
+        )->save();
 
         CharacterSnapshot::updateOrCreate(
             ['character_id' => $character->id, 'captured_at' => $capturedAt],
@@ -122,6 +143,40 @@ class SnapshotController extends Controller
 
         $this->cacheTooltips($payload['gear'] ?? []);
         $this->pruneHistory($character);
+    }
+
+    private function avgItemLevel(array $gear): ?float
+    {
+        $levels = collect($gear)
+            ->reject(fn ($item) => in_array((int) ($item['slot'] ?? 0), [4, 19], true))
+            ->pluck('itemLevel')
+            ->filter(fn ($lv) => is_numeric($lv) && $lv > 0);
+
+        return $levels->isEmpty() ? null : round($levels->avg(), 1);
+    }
+
+    // Lista de miembros de la hermandad: solo nombre, nivel, clase, rango y conexión.
+    private function storeRoster(array $data): void
+    {
+        $guild = Guild::findOrCreateFor($data['realm'], $data['name'], $data['faction'] ?? null);
+        if ($guild->roster_at !== null && $guild->roster_at >= (int) $data['capturedAt']) {
+            return;
+        }
+
+        $members = collect($data['members'] ?? [])
+            ->filter(fn ($m) => is_array($m) && ! empty($m['name']))
+            ->map(fn ($m) => [
+                'name' => mb_substr((string) $m['name'], 0, 64),
+                'rank' => isset($m['rank']) ? mb_substr((string) $m['rank'], 0, 64) : null,
+                'rankIndex' => isset($m['rankIndex']) ? (int) $m['rankIndex'] : null,
+                'level' => isset($m['level']) ? (int) $m['level'] : null,
+                'class' => isset($m['class']) ? mb_substr((string) $m['class'], 0, 32) : null,
+                'online' => (bool) ($m['online'] ?? false),
+            ])
+            ->values()
+            ->all();
+
+        $guild->update(['roster' => $members, 'roster_at' => (int) $data['capturedAt']]);
     }
 
     // Lo que hace que una captura merezca guardarse entera: nivel, equipo y talentos.

@@ -432,7 +432,7 @@ local function Snapshot(reason)
   local version, build, date, interface = call("GetBuildInfo")
   local className, classFile, classId = call("UnitClass", "player")
   local raceName, raceFile, raceId = call("UnitRace", "player")
-  local guild, guildRank = call("GetGuildInfo", "player")
+  local guild, guildRank, guildRankIndex = call("GetGuildInfo", "player")
 
   local snap = {
     schema = SCHEMA,
@@ -450,7 +450,7 @@ local function Snapshot(reason)
     race = { name = raceName, file = raceFile, id = raceId },
     sex = call("UnitSex", "player"),
     faction = call("UnitFactionGroup", "player"),
-    guild = guild and { name = guild, rank = guildRank } or nil,
+    guild = guild and { name = guild, rank = guildRank, rankIndex = guildRankIndex } or nil,
     money = call("GetMoney"),
     xp = { cur = call("UnitXP", "player"), max = call("UnitXPMax", "player"), rested = call("GetXPExhaustion") },
     gear = CaptureGear(),
@@ -492,6 +492,43 @@ local function QueueSnapshot(reason)
 end
 
 -- ---------------------------------------------------------------------------
+-- Hermandad: lista de miembros (sin notas)
+-- ---------------------------------------------------------------------------
+
+local lastRoster = 0
+local function CaptureRoster()
+  if not (call("IsInGuild")) then return end
+  local guild = call("GetGuildInfo", "player")
+  local n = call("GetNumGuildMembers")
+  if not guild or not n or n == 0 then return end
+  local now = time()
+  if now - lastRoster < 60 then return end
+  lastRoster = now
+
+  local members = {}
+  for i = 1, n do
+    local name, rankName, rankIndex, level, _, _, _, _, online, _, classFile = call("GetGuildRosterInfo", i)
+    if name then
+      members[#members + 1] = {
+        name = name, rank = rankName, rankIndex = rankIndex, level = level,
+        class = classFile, online = online and true or false,
+      }
+    end
+  end
+  ForeverArmoryDB.guilds = ForeverArmoryDB.guilds or {}
+  local _, _, realm = CharKey()
+  ForeverArmoryDB.guilds[realm .. "-" .. guild] = {
+    name = guild, realm = realm, faction = call("UnitFactionGroup", "player"),
+    capturedAt = now, members = members,
+  }
+end
+
+local function RequestRoster()
+  if not (call("IsInGuild")) then return end
+  if resolve("C_GuildInfo.GuildRoster") then call("C_GuildInfo.GuildRoster") else call("GuildRoster") end
+end
+
+-- ---------------------------------------------------------------------------
 -- Eventos
 -- ---------------------------------------------------------------------------
 
@@ -500,7 +537,7 @@ local EVENTS = {
   "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
   "SKILL_LINES_CHANGED", "CHARACTER_POINTS_CHANGED", "PLAYER_MONEY",
   "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED",
-  "PLAYER_REGEN_ENABLED",
+  "PLAYER_REGEN_ENABLED", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE",
 }
 local TALENT_EVENTS = {
   CHARACTER_POINTS_CHANGED = true, TRAIT_CONFIG_UPDATED = true,
@@ -520,11 +557,21 @@ frame:SetScript("OnEvent", function(_, event)
       if key:sub(1, 1) == "-" then ForeverArmoryDB.characters[key] = nil end
     end
     local after = resolve("C_Timer.After")
-    if after then after(4, function() QueueSnapshot("login") end) else QueueSnapshot("login") end
+    if after then
+      after(4, function() QueueSnapshot("login") end)
+      after(8, RequestRoster)
+    else
+      QueueSnapshot("login")
+    end
     Print("cargado (" .. GetVersion() .. "). Escribe /farm para ver los comandos.")
   elseif event == "PLAYER_LOGOUT" then
     -- Al salir, el juego ya ha descargado el personaje y todo vale 0:
     -- nos quedamos con la última captura buena (WoW escribe el archivo igualmente).
+  elseif event == "GUILD_ROSTER_UPDATE" then
+    if not InCombat() then CaptureRoster() end
+  elseif event == "PLAYER_GUILD_UPDATE" then
+    RequestRoster()
+    QueueSnapshot(event)
   elseif event == "PLAYER_REGEN_ENABLED" then
     if afterCombat then afterCombat = false; QueueSnapshot("combat_end") end
   else
@@ -542,7 +589,8 @@ local API_CHECKS = {
   { "GetInventoryItemQuality", false }, { "GetInventoryItemDurability", false },
   { "GetItemInfo", false }, { "C_Item.GetItemInfo", false }, { "C_Item.GetDetailedItemLevelInfo", false },
   { "GetItemStats", false }, { "C_Item.GetItemStats", false }, { "GetInventoryItemTexture", false },
-  { "ReloadUI", false },
+  { "ReloadUI", false }, { "GetGuildRosterInfo", false }, { "GetNumGuildMembers", false },
+  { "C_GuildInfo.GuildRoster", false },
   { "GetDetailedItemLevelInfo", false },
   { "UnitStat", true }, { "UnitArmor", true }, { "UnitAttackPower", false },
   { "UnitRangedAttackPower", false }, { "UnitDamage", false }, { "UnitAttackSpeed", false },
@@ -727,6 +775,8 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     Print("Espera a salir de combate: en combate el juego oculta parte de los datos.")
   elseif cmd == "sync" then
     MarkTalentsDirty()
+    lastRoster = 0
+    CaptureRoster()
     Snapshot("sync")
     local reload = resolve("ReloadUI") or resolve("C_UI.Reload")
     if reload then

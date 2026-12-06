@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Character;
+use App\Models\Guild;
 use App\Models\ItemTooltip;
 use App\Models\Owner;
 use Illuminate\Http\JsonResponse;
@@ -50,6 +51,72 @@ class ArmoryController extends Controller
                     'changed' => (bool) $s->changed,
                 ]),
         ]);
+    }
+
+    // Miembros de la hermandad del personaje: la lista del juego cruzada con quienes usan el addon.
+    // Solo la ve quien tiene un personaje en esa hermandad.
+    public function guild(string $publicId, string $realm, string $name): JsonResponse
+    {
+        $character = $this->character($publicId, $realm, $name);
+        $guild = $character->guild;
+        abort_if(! $guild, 404);
+
+        $withAddon = $guild->characters()->get()->keyBy(fn (Character $c) => Guild::normalizeName($c->name));
+        $roster = collect($guild->roster ?? []);
+
+        $members = $roster->map(function ($m) use ($withAddon) {
+            $c = $withAddon->pull(Guild::normalizeName($m['name']));
+
+            return $this->member($m, $c);
+        });
+
+        // Usuarios del addon que aún no salen en la lista del juego
+        foreach ($withAddon as $c) {
+            $members->push($this->member(null, $c));
+        }
+
+        $members = $members
+            ->sortBy([['rankIndex', 'asc'], ['level', 'desc'], ['name', 'asc']])
+            ->values();
+
+        return response()->json([
+            'guild' => [
+                'name' => $guild->name,
+                'faction' => $guild->faction,
+                'rosterAt' => $guild->roster_at,
+                'members' => $members->count(),
+                'withAddon' => $members->where('addon', true)->count(),
+            ],
+            'members' => $members,
+        ]);
+    }
+
+    public function guildMember(string $publicId, string $realm, string $name, int $memberId): JsonResponse
+    {
+        $viewer = $this->character($publicId, $realm, $name);
+        $member = Character::find($memberId);
+        abort_if(! $member || ! $viewer->guild_id || $member->guild_id !== $viewer->guild_id || ! $member->current, 404);
+
+        $payload = $member->current;
+        $payload['gear'] = $this->fillTooltips($payload['gear'] ?? []);
+
+        return response()->json(['character' => $member->summary(), 'snapshot' => $payload]);
+    }
+
+    private function member(?array $m, ?Character $c): array
+    {
+        return [
+            'name' => $c?->name ?? $m['name'],
+            'level' => $c?->level ?? $m['level'] ?? null,
+            'class' => $c?->class_file ?? $m['class'] ?? null,
+            'rank' => $m['rank'] ?? $c?->guild_rank,
+            'rankIndex' => $m['rankIndex'] ?? $c?->guild_rank_index ?? 99,
+            'online' => (bool) ($m['online'] ?? false),
+            'addon' => (bool) $c,
+            'id' => $c?->id,
+            'spec' => $c?->spec_name,
+            'avgItemLevel' => $c && $c->avg_item_level !== null ? (float) $c->avg_item_level : null,
+        ];
     }
 
     private function character(string $publicId, string $realm, string $name): Character
