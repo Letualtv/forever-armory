@@ -82,6 +82,9 @@ class SnapshotController extends Controller
             return;
         }
 
+        $fingerprint = $this->fingerprint($payload);
+        $changed = $character->fingerprint !== $fingerprint;
+
         $character->fill([
             'guid' => Arr::get($payload, 'guid'),
             'level' => Arr::get($payload, 'level'),
@@ -92,40 +95,81 @@ class SnapshotController extends Controller
             'faction' => Arr::get($payload, 'faction'),
             'spec_name' => Arr::get($payload, 'talents.spec.name'),
             'last_captured_at' => $capturedAt,
+            'current' => $payload,
+            'fingerprint' => $fingerprint,
         ])->save();
 
         CharacterSnapshot::updateOrCreate(
             ['character_id' => $character->id, 'captured_at' => $capturedAt],
-            ['level' => Arr::get($payload, 'level'), 'money' => Arr::get($payload, 'money'), 'payload' => $payload],
+            [
+                'level' => Arr::get($payload, 'level'),
+                'money' => Arr::get($payload, 'money'),
+                'fingerprint' => $fingerprint,
+                'payload' => $changed ? $payload : null,
+            ],
         );
 
         $this->cacheTooltips($payload['gear'] ?? []);
-        $this->pruneSnapshots($character);
+        $this->pruneHistory($character);
     }
 
+    // Lo que hace que una captura merezca guardarse entera: nivel, equipo y talentos.
+    private function fingerprint(array $payload): string
+    {
+        $gear = collect($payload['gear'] ?? [])
+            ->mapWithKeys(fn ($item, $slot) => [(string) $slot => $item['itemString'] ?? $item['itemId'] ?? null])
+            ->sortKeys()
+            ->all();
+
+        $talents = collect(Arr::get($payload, 'talents.trees', []))
+            ->map(fn ($tree) => [$tree['treeId'] ?? null, collect($tree['nodes'] ?? [])->sortKeys()->all()])
+            ->all();
+
+        return sha1(json_encode([
+            Arr::get($payload, 'level'),
+            $gear,
+            Arr::get($payload, 'talents.spec.id'),
+            $talents,
+        ]));
+    }
+
+    // Solo se guardan tooltips de objetos que aún no están en la caché.
     private function cacheTooltips(array $gear): void
     {
-        foreach ($gear as $item) {
-            if (empty($item['itemString']) || empty($item['tooltip']) || ! is_array($item['tooltip'])) {
-                continue;
-            }
-            ItemTooltip::updateOrCreate(
-                ['item_string' => $item['itemString']],
-                [
-                    'item_id' => (int) ($item['itemId'] ?? 0),
-                    'name' => $item['name'] ?? null,
-                    'quality' => $item['quality'] ?? null,
-                    'icon' => Arr::get($item, 'info.icon'),
-                    'tooltip' => $item['tooltip'],
-                ],
-            );
+        $items = collect($gear)
+            ->filter(fn ($item) => ! empty($item['itemString']) && ! empty($item['tooltip']) && is_array($item['tooltip']))
+            ->keyBy('itemString');
+
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        $known = ItemTooltip::whereIn('item_string', $items->keys())->pluck('item_string')->all();
+
+        foreach ($items->except($known) as $itemString => $item) {
+            ItemTooltip::create([
+                'item_string' => $itemString,
+                'item_id' => (int) ($item['itemId'] ?? 0),
+                'name' => $item['name'] ?? null,
+                'quality' => $item['quality'] ?? null,
+                'icon' => Arr::get($item, 'info.icon'),
+                'tooltip' => $item['tooltip'],
+            ]);
         }
     }
 
-    private function pruneSnapshots(Character $character): void
+    private function pruneHistory(Character $character): void
     {
-        $keep = config('armory.snapshots_per_character');
-        $cutoff = $character->snapshots()->orderByDesc('captured_at')->skip($keep)->value('captured_at');
+        // Capturas completas: las más antiguas se quedan como entrada ligera.
+        $fullCutoff = $character->snapshots()->whereNotNull('payload')
+            ->orderByDesc('captured_at')->skip(config('armory.full_snapshots_per_character'))->value('captured_at');
+        if ($fullCutoff !== null) {
+            $character->snapshots()->whereNotNull('payload')
+                ->where('captured_at', '<=', $fullCutoff)->update(['payload' => null]);
+        }
+
+        $cutoff = $character->snapshots()->orderByDesc('captured_at')
+            ->skip(config('armory.history_per_character'))->value('captured_at');
         if ($cutoff !== null) {
             $character->snapshots()->where('captured_at', '<=', $cutoff)->delete();
         }

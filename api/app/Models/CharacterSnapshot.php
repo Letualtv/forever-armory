@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CharacterSnapshot extends Model
 {
-    protected $fillable = ['character_id', 'captured_at', 'level', 'money', 'payload'];
+    protected $fillable = ['character_id', 'captured_at', 'level', 'money', 'fingerprint', 'payload'];
 
     protected function casts(): array
     {

@@ -20,12 +20,25 @@ local function pack(...)
   return { n = select("#", ...), ... }
 end
 
+-- El cliente moderno marca algunos valores como "secretos" (sobre todo en
+-- combate): no se puede operar con ellos. Los descartamos.
+local isSecret = _G.issecretvalue
+local function clean(v)
+  if isSecret and isSecret(v) then return nil end
+  return v
+end
+
 -- Llama a una función solo si existe y sin romper el addon si falla.
 local function try(fn, ...)
   if type(fn) ~= "function" then return nil end
   local r = pack(pcall(fn, ...))
   if not r[1] then return nil end
+  for i = 2, r.n do r[i] = clean(r[i]) end
   return unpack(r, 2, r.n)
+end
+
+local function InCombat()
+  return InCombatLockdown and InCombatLockdown() or false
 end
 
 -- Busca una función por ruta: "C_Item.GetDetailedItemLevelInfo"
@@ -92,7 +105,8 @@ end
 local function ColorHex(fs)
   if not fs or not fs.GetTextColor then return nil end
   local r, g, b = fs:GetTextColor()
-  if not r then return nil end
+  r, g, b = clean(r), clean(g), clean(b)
+  if not (r and g and b) then return nil end
   return string.format("%02x%02x%02x", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
 end
 
@@ -106,8 +120,8 @@ local function ScanTooltip(slot)
     for i = 1, tip:NumLines() do
       local left = _G["ForeverArmoryScanTooltipTextLeft" .. i]
       local right = _G["ForeverArmoryScanTooltipTextRight" .. i]
-      local l = left and left:GetText()
-      local r = right and right:IsShown() and right:GetText() or nil
+      local l = left and clean(left:GetText())
+      local r = right and right:IsShown() and clean(right:GetText()) or nil
       if (l and l ~= "") or r then
         lines[#lines + 1] = { l = l, lc = ColorHex(left), r = r, rc = r and ColorHex(right) or nil }
       end
@@ -348,16 +362,19 @@ local function CaptureTraitTalents()
     local picked = {}
     for _, nodeId in ipairs(call("C_Traits.GetTreeNodes", treeId) or {}) do
       local n = call("C_Traits.GetNodeInfo", configId, nodeId)
-      if type(n) == "table" and (n.ranksPurchased or 0) > 0 then
+      if type(n) == "table" and (clean(n.ranksPurchased) or 0) > 0 then
         picked[tostring(nodeId)] = {
-          rank = n.ranksPurchased,
-          entry = n.activeEntry and n.activeEntry.entryID or nil,
+          rank = clean(n.ranksPurchased),
+          entry = n.activeEntry and clean(n.activeEntry.entryID) or nil,
         }
       end
     end
     local currency = {}
     for _, c in ipairs(call("C_Traits.GetTreeCurrencyInfo", configId, treeId, false) or {}) do
-      currency[#currency + 1] = { id = c.traitCurrencyID, spent = c.spent, available = c.quantity, max = c.maxQuantity }
+      currency[#currency + 1] = {
+        id = clean(c.traitCurrencyID), spent = clean(c.spent),
+        available = clean(c.quantity), max = clean(c.maxQuantity),
+      }
     end
     result.trees[#result.trees + 1] = { treeId = treeId, nodes = picked, currency = currency }
   end
@@ -444,7 +461,10 @@ end
 
 -- Muchos eventos llegan en ráfaga (cambiar un set entero): agrupamos.
 local pending = false
+local afterCombat = false
 local function QueueSnapshot(reason)
+  -- En combate muchos datos son secretos: esperamos a salir.
+  if InCombat() then afterCombat = true; return end
   if pending then return end
   pending = true
   local after = resolve("C_Timer.After")
@@ -465,6 +485,7 @@ local EVENTS = {
   "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
   "SKILL_LINES_CHANGED", "CHARACTER_POINTS_CHANGED", "PLAYER_MONEY",
   "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE", "ACTIVE_PLAYER_SPECIALIZATION_CHANGED",
+  "PLAYER_REGEN_ENABLED",
 }
 local TALENT_EVENTS = {
   CHARACTER_POINTS_CHANGED = true, TRAIT_CONFIG_UPDATED = true,
@@ -484,10 +505,13 @@ frame:SetScript("OnEvent", function(_, event)
       if key:sub(1, 1) == "-" then ForeverArmoryDB.characters[key] = nil end
     end
     local after = resolve("C_Timer.After")
-    if after then after(4, function() Snapshot("login") end) else Snapshot("login") end
+    if after then after(4, function() QueueSnapshot("login") end) else QueueSnapshot("login") end
     Print("cargado (" .. GetVersion() .. "). Escribe /farm para ver los comandos.")
   elseif event == "PLAYER_LOGOUT" then
-    Snapshot("logout")
+    -- Si sales en combate nos quedamos con la última captura buena.
+    if not InCombat() then Snapshot("logout") end
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    if afterCombat then afterCombat = false; QueueSnapshot("combat_end") end
   else
     if TALENT_EVENTS[event] then MarkTalentsDirty() end
     QueueSnapshot(event)
@@ -684,6 +708,8 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     DumpStats()
   elseif cmd == "probe" then
     Probe()
+  elseif (cmd == "sync" or cmd == "save") and InCombat() then
+    Print("Espera a salir de combate: en combate el juego oculta parte de los datos.")
   elseif cmd == "sync" then
     MarkTalentsDirty()
     Snapshot("sync")

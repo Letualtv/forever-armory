@@ -12,7 +12,15 @@ class Character extends Model
     protected $fillable = [
         'owner_id', 'realm', 'name', 'guid', 'level', 'class_file', 'class_name',
         'race_file', 'race_name', 'faction', 'spec_name', 'last_captured_at',
+        'current', 'fingerprint',
     ];
+
+    protected $hidden = ['current'];
+
+    protected function casts(): array
+    {
+        return ['current' => 'array'];
+    }
 
     public function owner(): BelongsTo
     {

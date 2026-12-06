@@ -23,10 +23,9 @@ class ArmoryController extends Controller
     public function show(string $publicId, string $realm, string $name): JsonResponse
     {
         $character = $this->character($publicId, $realm, $name);
-        $snapshot = $character->latestSnapshot;
-        abort_if(! $snapshot, 404);
+        $payload = $character->current;
+        abort_if(! $payload, 404);
 
-        $payload = $snapshot->payload;
         $payload['gear'] = $this->fillTooltips($payload['gear'] ?? []);
 
         return response()->json([
@@ -42,8 +41,14 @@ class ArmoryController extends Controller
         return response()->json([
             'character' => $character->summary(),
             'history' => $character->snapshots()->orderBy('captured_at')
-                ->get(['captured_at', 'level', 'money'])
-                ->map(fn ($s) => ['capturedAt' => $s->captured_at, 'level' => $s->level, 'money' => $s->money]),
+                ->selectRaw('captured_at, level, money, payload is not null as changed')
+                ->get()
+                ->map(fn ($s) => [
+                    'capturedAt' => $s->captured_at,
+                    'level' => $s->level,
+                    'money' => $s->money,
+                    'changed' => (bool) $s->changed,
+                ]),
         ]);
     }
 

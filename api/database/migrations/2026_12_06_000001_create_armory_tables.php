@@ -31,6 +31,9 @@ return new class extends Migration
             $table->string('faction', 16)->nullable();
             $table->string('spec_name', 64)->nullable();
             $table->unsignedBigInteger('last_captured_at')->nullable();
+            // Última captura completa (la que se muestra) y huella de lo que importa
+            $table->longText('current')->nullable();
+            $table->char('fingerprint', 40)->nullable();
             $table->timestamps();
 
             $table->unique(['owner_id', 'realm', 'name']);
@@ -42,7 +45,9 @@ return new class extends Migration
             $table->unsignedBigInteger('captured_at');
             $table->unsignedSmallInteger('level')->nullable();
             $table->unsignedBigInteger('money')->nullable();
-            $table->longText('payload');
+            // Solo se guarda completa cuando cambia equipo, nivel o talentos
+            $table->char('fingerprint', 40)->nullable();
+            $table->longText('payload')->nullable();
             $table->timestamps();
 
             $table->unique(['character_id', 'captured_at']);

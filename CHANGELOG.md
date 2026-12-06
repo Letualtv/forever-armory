@@ -6,3 +6,8 @@
 - Uploader para Windows: vigila SavedVariables, clave de subida sin cuentas y enlace público con QR.
 - Cada objeto guarda sus datos (icono, tipo, estadísticas) y el texto completo de su tooltip.
 - Nuevo /farm sync: guarda y recarga para subir al momento.
+- Talentos con el sistema moderno (C_Traits) y árbol completo de la clase.
+- No captura en combate y descarta los valores secretos del cliente.
+- Reino corregido cuando el cliente lo devuelve vacío.
+- Uploader: subidas comprimidas con gzip y envío de árboles de talentos.
+- API: historial ligero (captura completa solo si cambia equipo, nivel o talentos) y caché de tooltips sin reescrituras.

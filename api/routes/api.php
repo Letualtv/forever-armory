@@ -5,9 +5,10 @@ use App\Http\Controllers\IconController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\SnapshotController;
 use App\Http\Controllers\TalentTreeController;
+use App\Http\Middleware\DecompressRequest;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('throttle:uploads')->group(function () {
+Route::middleware(['throttle:uploads', DecompressRequest::class])->group(function () {
     Route::post('/snapshots', [SnapshotController::class, 'store']);
     Route::post('/owner/rotate-link', [OwnerController::class, 'rotateLink']);
 });

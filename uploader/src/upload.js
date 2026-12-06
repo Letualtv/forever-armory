@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { parseSavedVariables } from './savedvariables.js';
 
 export const UPLOADER_VERSION = '0.1.0';
@@ -31,7 +32,8 @@ export function pendingCharacters(characters, state) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function uploadSnapshots(cfg, characters, trees = []) {
-  const body = JSON.stringify({ uploader: UPLOADER_VERSION, characters, trees });
+  // Comprimido: ~50 KB de JSON se quedan en ~8 KB.
+  const body = gzipSync(JSON.stringify({ uploader: UPLOADER_VERSION, characters, trees }));
   let lastError;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
@@ -39,6 +41,7 @@ export async function uploadSnapshots(cfg, characters, trees = []) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Content-Encoding': 'gzip',
           Accept: 'application/json',
           Authorization: `Bearer ${cfg.uploadKey}`,
           'User-Agent': `ForeverArmoryUploader/${UPLOADER_VERSION}`,

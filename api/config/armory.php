@@ -7,8 +7,13 @@ return [
     // Subidas por minuto y clave
     'uploads_per_minute' => (int) env('ARMORY_UPLOADS_PER_MINUTE', 30),
 
-    // Capturas que se guardan por personaje (las más antiguas se borran)
-    'snapshots_per_character' => (int) env('ARMORY_SNAPSHOTS_PER_CHARACTER', 200),
+    // Historial por personaje: capturas completas (solo cuando algo cambia) y
+    // entradas ligeras (nivel y oro). Las más antiguas se recortan.
+    'full_snapshots_per_character' => (int) env('ARMORY_FULL_SNAPSHOTS', 30),
+    'history_per_character' => (int) env('ARMORY_HISTORY', 500),
+
+    // Tamaño máximo descomprimido de una subida en gzip
+    'max_uncompressed' => (int) env('ARMORY_MAX_UNCOMPRESSED', 4 * 1024 * 1024),
 
     // Carpeta con los PNG de iconos (nombre del icono en minúsculas + .png)
     'icons_path' => env('ARMORY_ICONS_PATH', storage_path('app/icons')),

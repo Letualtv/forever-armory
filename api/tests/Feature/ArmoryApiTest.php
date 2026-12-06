@@ -162,6 +162,48 @@ class ArmoryApiTest extends TestCase
         $this->upload([['name' => 'Sin reino']])->assertStatus(422);
     }
 
+    public function test_solo_guarda_captura_completa_cuando_algo_cambia(): void
+    {
+        $this->upload([$this->character(['capturedAt' => 1000, 'money' => 100])]);
+        $this->upload([$this->character(['capturedAt' => 2000, 'money' => 200])]);
+        $publicId = $this->upload([$this->character(['capturedAt' => 3000, 'level' => 46])])->json('publicId');
+
+        $this->assertSame(3, CharacterSnapshot::count());
+        $this->assertSame(2, CharacterSnapshot::whereNotNull('payload')->count());
+
+        $this->getJson("/api/a/{$publicId}/Earthshock/Letual")->assertJsonPath('snapshot.level', 46);
+        $this->getJson("/api/a/{$publicId}/Earthshock/Letual/history")
+            ->assertJsonPath('history.1.changed', false)
+            ->assertJsonPath('history.1.money', 200);
+    }
+
+    public function test_no_reescribe_tooltips_ya_conocidos(): void
+    {
+        $this->upload([$this->character()]);
+        $this->upload([$this->character(['capturedAt' => 2000, 'gear' => ['1' => ['tooltip' => [['l' => 'Otro texto']]]]])]);
+
+        $this->assertSame('Yelmo de Videntesal', \App\Models\ItemTooltip::first()->tooltip[0]['l']);
+    }
+
+    public function test_acepta_subidas_comprimidas_con_gzip(): void
+    {
+        $body = gzencode(json_encode(['uploader' => '0.1.0', 'characters' => [$this->character()]]));
+
+        $this->call('POST', '/api/snapshots', [], [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$this->key,
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_CONTENT_ENCODING' => 'gzip',
+        ], $body)->assertOk()->assertJsonPath('characters.0', 'Earthshock-Letual');
+
+        $this->call('POST', '/api/snapshots', [], [], [], [
+            'HTTP_AUTHORIZATION' => 'Bearer '.$this->key,
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_CONTENT_ENCODING' => 'gzip',
+        ], 'esto no es gzip')->assertStatus(400);
+    }
+
     public function test_iconos(): void
     {
         $dir = sys_get_temp_dir().'/fa-icons-'.uniqid();

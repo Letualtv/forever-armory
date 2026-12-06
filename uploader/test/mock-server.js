@@ -2,6 +2,7 @@
 // Guarda en memoria. Sirve para probar el uploader antes de tener Laravel.
 import { createServer } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 
 const PORT = Number(process.env.PORT || 8787);
 const owners = new Map(); // sha256(clave) -> { publicId, characters: Map }
@@ -22,11 +23,15 @@ createServer((req, res) => {
     const auth = req.headers.authorization || '';
     const key = auth.startsWith('Bearer ') ? auth.slice(7) : '';
     if (!/^fa_[A-Za-z0-9_-]{40,}$/.test(key)) return send(res, 401, { error: 'Clave no válida' });
-    let body = '';
-    req.on('data', (c) => { body += c; if (body.length > 2e6) req.destroy(); });
+    const chunks = [];
+    req.on('data', (c) => { chunks.push(c); });
     req.on('end', () => {
       let payload;
-      try { payload = JSON.parse(body); } catch { return send(res, 422, { error: 'JSON no válido' }); }
+      try {
+        let raw = Buffer.concat(chunks);
+        if (req.headers['content-encoding'] === 'gzip') raw = gunzipSync(raw);
+        payload = JSON.parse(raw.toString('utf8'));
+      } catch { return send(res, 422, { error: 'JSON no válido' }); }
       if (!Array.isArray(payload.characters)) return send(res, 422, { error: 'Falta characters' });
       const hash = sha256(key);
       let owner = owners.get(hash);
