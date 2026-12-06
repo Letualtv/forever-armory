@@ -111,18 +111,19 @@
       <button class="iconbtn" data-open="search" aria-label="Buscar personajes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
       <button class="iconbtn" data-share-char aria-label="Compartir el personaje como imagen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
     </div>
-    <header class="hero frame" style="--class:${color}">
+    <header class="hero" style="--class:${color}">
       <button class="who" data-open="chars" ${many ? 'aria-haspopup="dialog" aria-label="Cambiar de personaje"' : 'disabled'}>
         ${portrait(c.class?.file, c.level)}
         <span class="id">
-          <span class="name" role="heading" aria-level="1">${esc(c.name)}</span>
-          <span class="sub">Nivel ${esc(c.level ?? '?')} · ${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></span>
-          ${c.guild?.name ? `<span class="guildtag">&lt;${esc(c.guild.name)}&gt;${c.guild.rank ? ` · ${esc(c.guild.rank)}` : ''}</span>` : ''}
-          <span class="updated">${c.realm && c.realm !== 'Forever' ? `${esc(c.realm)} · ` : ''}Actualizado ${esc(ago(c.capturedAt))}</span>
+          <span class="name" role="heading" aria-level="1">${esc(c.name)}${many ? ' <span class="caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>' : ''}</span>
+          <span class="sub">${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></span>
         </span>
-        ${many ? '<span class="caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>' : ''}
       </button>
-      ${avg ? `<div class="ilvl-badge"><b class="num">${fmt(avg, 1)}</b><span>Nivel obj.</span></div>` : ''}
+      <div class="chips">
+        ${avg ? `<span class="chip">Nivel de objeto <b class="num">${fmt(avg, 1)}</b></span>` : ''}
+        ${c.guild?.name ? `<span class="chip">&lt;${esc(c.guild.name)}&gt;</span>` : ''}
+      </div>
+      <span class="updated">${c.realm && c.realm !== 'Forever' ? `${esc(c.realm)} · ` : ''}Actualizado ${esc(ago(c.capturedAt))}</span>
     </header>
     ${state.viewing ? `<div class="viewing"><span>${state.viewing.type === 'public' ? 'Perfil público' : 'Ficha de un miembro de tu hermandad'}</span>${state.me ? `<button data-back>Volver a ${esc(state.me.name)}</button>` : '<button data-open="search">Buscar otro</button>'}</div>` : ''}
 `;
@@ -153,22 +154,35 @@
     </button>`;
   }
 
-  function gearPanel(d, c) {
+  const GROUPS = [
+    ['Armadura', [1, 3, 15, 5, 9, 10, 6, 7, 8]],
+    ['Joyas y abalorios', [2, 11, 12, 13, 14]],
+    ['Armas', [16, 17, 18]],
+    ['Apariencia', [4, 19]],
+  ];
+
+  function gearRow(i, slot) {
+    const kind = arr(i.tooltip).find((l) => l.r && l.l && SLOT_LABELS.has(l.l));
+    return `<button class="row" data-slot="${slot}" style="--q:var(--q${i.quality ?? 1})" aria-label="${esc(i.name)}, ${esc(SLOT[slot])}">
+      ${slotHtml(i, slot, { small: true }).replace('<button', '<span').replace('</button>', '</span>')}
+      <span class="txt"><span class="nm">${esc(i.name)}</span><span class="kd">${esc(SLOT[slot])}${kind ? ` · ${esc(kind.r)}` : ''}</span></span>
+      ${i.itemLevel > 0 ? `<span class="il num">${esc(i.itemLevel)}</span>` : '<span></span>'}
+    </button>`;
+  }
+
+  function gearPanel(d) {
     const gear = d.gear || {};
-    const side = (slots, cls) => `<div class="side ${cls}">${slots.map((s) => gearItem(gear, s)).join('')}</div>`;
+    const groups = GROUPS.map(([title, slots]) => {
+      const rows = slots.filter((s2) => gear[s2]).map((s2) => gearRow(gear[s2], s2)).join('');
+      return rows ? `<div class="frame"><h2 class="title">${title}</h2><div class="gear">${rows}</div></div>` : '';
+    }).join('');
     return `<section class="panel ${state.tab === 'gear' ? 'on' : ''}" data-panel="gear" role="tabpanel">
-      <div class="frame">
-        <dl class="vitals">
-          <div style="--v:#3ee03e"><dt>Vida</dt><dd class="num">${fmt(d.stats?.health)}</dd></div>
-          <div style="--v:${POWER_COLOR[d.stats?.powerType] || '#fff'}"><dt>${esc(POWER[d.stats?.powerType] || 'Poder')}</dt><dd class="num">${fmt(d.stats?.power)}</dd></div>
-          <div><dt>Oro</dt><dd>${money(d.money)}</dd></div>
-        </dl>
-      </div>
-      <div class="frame">
-        <h2 class="title">Equipo</h2>
-        <div class="doll">${side(LEFT, 'l')}${side(RIGHT, 'r')}</div>
-        <div class="weapons">${BOTTOM.map((s) => gearItem(gear, s)).join('')}</div>
-      </div>
+      <dl class="vitals">
+        <div style="--v:#4ade80"><dt>Vida</dt><dd class="num">${fmt(d.stats?.health)}</dd></div>
+        <div style="--v:${POWER_COLOR[d.stats?.powerType] || 'var(--parchment)'}"><dt>${esc(POWER[d.stats?.powerType] || 'Poder')}</dt><dd class="num">${fmt(d.stats?.power)}</dd></div>
+        <div><dt>Oro</dt><dd>${money(d.money)}</dd></div>
+      </dl>
+      ${groups || '<p class="state">Sin equipo.</p>'}
     </section>`;
   }
 
@@ -708,7 +722,7 @@
     const c = state.current;
     const showGuild = !!state.me && state.viewing?.type !== 'public';
     if (!showGuild && state.tab === 'guild') state.tab = 'gear';
-    app.innerHTML = header(d, c) + gearPanel(d, c) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + (showGuild ? guildPanel() : '') + footer();
+    app.innerHTML = header(d, c) + gearPanel(d) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + (showGuild ? guildPanel() : '') + footer();
     $('#tabs').hidden = false;
     $('[data-tab="guild"]').hidden = !showGuild;
     $('#tabs').style.gridTemplateColumns = `repeat(${showGuild ? 5 : 4}, 1fr)`;
