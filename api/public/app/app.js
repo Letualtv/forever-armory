@@ -54,7 +54,8 @@
     return res.json();
   }
 
-  const icon = (id) => (id ? `/api/icons/${encodeURIComponent(id)}.png` : '');
+  // ?v=2: evita redirecciones a la CDN que el navegador pudiera tener en caché
+  const icon = (id) => (id ? `/api/icons/${encodeURIComponent(id)}.png?v=2` : '');
   // Iconos originales de WoW por nombre (misma CDN que usa el servidor para los objetos)
   // Servidos por el propio servidor (los descarga y guarda la primera vez)
   const wowIcon = (name) => `/api/icons/name/${name}.jpg`;
@@ -469,7 +470,13 @@
   const QCOL = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee', '#ff8000', '#e6cc80', '#00ccff'];
 
   async function shareCanvas(canvas, filename, title) {
-    const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+    let blob = null;
+    try {
+      blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
+    } catch {
+      openSheet('<h2 class="sheet-title">No se ha podido crear la imagen</h2><p class="muted">Recarga la página e inténtalo de nuevo.</p>');
+      return;
+    }
     if (!blob) return;
     const file = new File([blob], filename, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
