@@ -54,8 +54,8 @@
     return res.json();
   }
 
-  // ?v=2: evita redirecciones a la CDN que el navegador pudiera tener en caché
-  const icon = (id) => (id ? `/api/icons/${encodeURIComponent(id)}.png?v=2` : '');
+  // ?v=3: evita redirecciones a la CDN que el navegador pudiera tener en caché
+  const icon = (id) => (id ? `/api/icons/${encodeURIComponent(id)}.png?v=3` : '');
   // Iconos originales de WoW por nombre (misma CDN que usa el servidor para los objetos)
   // Servidos por el propio servidor (los descarga y guarda la primera vez)
   const wowIcon = (name) => `/api/icons/name/${name}.jpg`;
