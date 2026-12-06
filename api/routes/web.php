@@ -22,8 +22,8 @@ Route::get('/a/{publicId}/manifest.webmanifest', function (string $publicId) {
         'start_url' => '/a/'.$publicId,
         'scope' => '/',
         'display' => 'standalone',
-        'background_color' => '#0c0a09',
-        'theme_color' => '#0c0a09',
+        'background_color' => '#170e09',
+        'theme_color' => '#170e09',
         'lang' => 'es',
         'icons' => [
             ['src' => '/app/icon.svg', 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any maskable'],

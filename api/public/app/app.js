@@ -91,7 +91,7 @@
 
   // ---------- Vistas ----------
   function header(d, c) {
-    const color = CLASS_COLORS[c.class?.file] || 'var(--text)';
+    const color = CLASS_COLORS[c.class?.file] || 'var(--parchment)';
     const many = state.list.length > 1;
     return `<header class="head" style="--class:${color}">
       <button class="who" data-open="chars" ${many ? 'aria-haspopup="dialog" aria-label="Cambiar de personaje"' : 'disabled'}>
@@ -109,51 +109,45 @@
   function charsSheet() {
     openSheet(`<h2 class="sheet-title">Personajes</h2><ul class="chars">${state.list.map((p) => {
       const cur = p.realm === state.current.realm && p.name === state.current.name;
-      return `<li><button class="char" data-char="${esc(p.realm)}/${esc(p.name)}" aria-current="${cur}" style="--class:${CLASS_COLORS[p.class?.file] || 'var(--text)'}">
+      return `<li><button class="char" data-char="${esc(p.realm)}/${esc(p.name)}" aria-current="${cur}" style="--class:${CLASS_COLORS[p.class?.file] || 'var(--parchment)'}">
         <span class="portrait"><img src="${classIcon(p.class?.file)}" alt="" onerror="this.remove()"></span>
         <span><b>${esc(p.name)}</b><span>Nivel ${esc(p.level ?? '?')} · ${esc(p.class?.name || '')}</span></span>
       </button></li>`;
     }).join('')}</ul>`);
   }
 
+  function gearItem(gear, slot) {
+    const i = gear[slot];
+    const kindOf = (it) => {
+      const t = arr(it.tooltip).find((l) => l.r && l.l && SLOT_LABELS.has(l.l));
+      return t ? t.r : SLOT[slot];
+    };
+    if (!i) {
+      return `<div class="gi empty">${slotHtml(null, slot)}<span class="txt"><span class="nm">${esc(SLOT[slot])}</span></span></div>`;
+    }
+    return `<button class="gi" data-slot="${slot}" style="--q:var(--q${i.quality ?? 1})" aria-label="${esc(i.name)}, ${esc(SLOT[slot])}">
+      ${slotHtml(i, slot).replace('<button', '<span').replace('</button>', '</span>')}
+      <span class="txt"><span class="nm">${esc(i.name)}</span><span class="kd">${esc(kindOf(i))}</span></span>
+    </button>`;
+  }
+
   function gearPanel(d, c) {
     const gear = d.gear || {};
-    const color = CLASS_COLORS[c.class?.file] || 'var(--amber-500)';
     const avg = avgItemLevel(gear);
-    const col = (slots) => `<div class="col">${slots.map((s) => slotHtml(gear[s], s)).join('')}</div>`;
-    const ordered = [...LEFT, ...RIGHT, ...BOTTOM].filter((s) => gear[s]);
-    const kind = (i) => {
-      const t = arr(i.tooltip).find((l) => l.r && l.l && SLOT_LABELS.has(l.l));
-      return t ? `${t.l} · ${t.r}` : SLOT[i.slot];
-    };
+    const side = (slots, cls) => `<div class="side ${cls}">${slots.map((s) => gearItem(gear, s)).join('')}</div>`;
     return `<section class="panel ${state.tab === 'gear' ? 'on' : ''}" data-panel="gear" role="tabpanel">
-      <div class="card" style="--class:${color}">
-        <div class="doll">
-          ${col(LEFT)}
-          <div class="centre">
-            <small>Nivel de objeto</small>
-            <span class="ilvl num">${fmt(avg, 1)}</span>
-            <small>${esc(d.talents?.spec?.name || c.class?.name || '')}</small>
-            <dl class="vitals">
-              <div><dt>Vida</dt><dd class="num" style="color:var(--q2)">${fmt(d.stats?.health)}</dd></div>
-              <div><dt>${esc(POWER[d.stats?.powerType] || 'Poder')}</dt><dd class="num" style="color:${POWER_COLOR[d.stats?.powerType] || 'var(--text)'}">${fmt(d.stats?.power)}</dd></div>
-              <div><dt>Oro</dt><dd>${money(d.money)}</dd></div>
-            </dl>
-          </div>
-          ${col(RIGHT)}
-        </div>
-        <div class="weapons">${BOTTOM.map((s) => slotHtml(gear[s], s)).join('')}</div>
+      <div class="frame">
+        <dl class="summary">
+          <div class="ilvl"><b class="num">${fmt(avg, 1)}</b><span>Nivel obj.</span></div>
+          <div class="row2"><dt>Vida</dt><dd class="num">${fmt(d.stats?.health)}</dd></div>
+          <div class="row2"><dt>${esc(POWER[d.stats?.powerType] || 'Poder')}</dt><dd class="num">${fmt(d.stats?.power)}</dd></div>
+          <div class="row2"><dt>Oro</dt><dd>${money(d.money)}</dd></div>
+        </dl>
       </div>
-      <div class="card">
-        <h2>Equipo</h2>
-        <ul class="items">${ordered.map((s) => {
-          const i = gear[s];
-          return `<li><button class="row" data-slot="${s}">
-            ${slotHtml(i, s, { small: true }).replace('<button', '<span').replace('</button>', '</span>')}
-            <span><span class="nm" style="color:var(--q${i.quality ?? 1})">${esc(i.name)}</span><span class="kind">${esc(kind(i))}</span></span>
-            <span class="il num">${i.itemLevel > 0 ? esc(i.itemLevel) : ''}</span>
-          </button></li>`;
-        }).join('')}</ul>
+      <div class="frame">
+        <h2 class="title">Equipo</h2>
+        <div class="doll">${side(LEFT, 'l')}${side(RIGHT, 'r')}</div>
+        <div class="weapons">${BOTTOM.map((s) => gearItem(gear, s)).join('')}</div>
       </div>
     </section>`;
   }
@@ -173,7 +167,7 @@
     const resist = [['FIRE', 'Fuego'], ['NATURE', 'Naturaleza'], ['FROST', 'Escarcha'], ['SHADOW', 'Sombras'], ['ARCANE', 'Arcano']];
     const dmg = s.damage && s.damage.max ? `${fmt(s.damage.min)}–${fmt(s.damage.max)}` : undefined;
 
-    const section = (title, body) => (body.trim() ? `<div class="card"><h2>${title}</h2><dl class="stats">${body}</dl></div>` : '');
+    const section = (title, body) => (body.trim() ? `<div class="frame"><h2 class="title">${title}</h2><dl class="stats">${body}</dl></div>` : '');
     return `<section class="panel ${state.tab === 'stats' ? 'on' : ''}" data-panel="stats" role="tabpanel">
       ${section('Atributos', prim.map(([k, l]) => row(l, val(p[k]?.total), { bonus: p[k]?.pos > 0 ? p[k].pos : 0 })).join(''))}
       ${section('Defensa', [
@@ -204,10 +198,10 @@
 
   function profsPanel(d) {
     const skills = arr(d.skills).filter((x) => x.profession !== false);
-    const block = (list, title) => (list.length ? `<div class="card"><h2>${title}</h2>${list.map((x) => {
+    const block = (list, title) => (list.length ? `<div class="frame"><h2 class="title">${title}</h2>${list.map((x) => {
       const pctW = x.maxRank ? Math.min(100, (x.rank / x.maxRank) * 100) : 0;
       return `<div class="prof">
-        <span class="slot" style="--q:var(--stone-600)">${x.icon ? `<img src="${icon(x.icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+        <span class="slot">${x.icon ? `<img src="${icon(x.icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
         <div>
           <div class="prof-top"><span>${esc(x.name)}</span><span class="num muted">${fmt(x.rank)} / ${fmt(x.maxRank)}</span></div>
           <div class="bar" role="progressbar" aria-valuenow="${x.rank}" aria-valuemin="0" aria-valuemax="${x.maxRank}" aria-label="${esc(x.name)}"><i style="width:${pctW}%"></i></div>
@@ -263,7 +257,7 @@
       const entry = (pick && entries.find((e) => e.id === pick.entry)) || entries[0] || {};
       const rank = pick ? pick.rank : 0;
       const max = entry.maxRanks || n.maxRanks || 1;
-      return `<button class="node ${pick ? 'on' : ''} ${entries.length > 1 ? 'round' : ''}" style="left:${p.x}px;top:${p.y}px"
+      return `<button class="node ${pick ? 'on' : ''} ${pick && rank >= max ? 'max' : ''} ${entries.length > 1 ? 'round' : ''}" style="left:${p.x}px;top:${p.y}px"
         data-tree="${tr.treeId}" data-node="${n.id}" aria-label="${esc(entry.name || 'Talento')}, ${rank} de ${max}">
         ${entry.icon ? `<img src="${icon(entry.icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
         <span class="rk num">${rank}/${max}</span>
@@ -282,9 +276,9 @@
     const blocks = arr(t.trees).map((tr) => {
       const def = state.trees[tr.treeId];
       const cur = arr(tr.currency)[0];
-      const total = cur ? `<span class="pts num">${fmt(cur.spent)}<span class="faint" style="font-size:0.875rem"> / ${fmt(cur.max ?? cur.spent + cur.available)}</span></span>` : '';
-      if (!def) return `<div class="card"><div class="skel" style="height:8rem"></div></div>`;
-      if (def.error) return `<div class="card"><p class="hint">El árbol aún no está en el servidor. Haz /farm sync en el juego.</p></div>`;
+      const total = cur ? `${fmt(cur.spent)}<span class="faint"> / ${fmt(cur.max ?? cur.spent + cur.available)}</span>` : '';
+      if (!def) return `<div class="frame"><div class="skel" style="height:8rem"></div></div>`;
+      if (def.error) return `<div class="frame"><p class="hint">El árbol aún no está en el servidor. Haz /farm sync en el juego.</p></div>`;
 
       const nodes = arr(def.nodes).filter((n) => n.visible !== false && n.x != null);
       const xs = [...new Set(nodes.map((n) => n.x))].sort((a, b) => a - b);
@@ -297,11 +291,11 @@
       const spent = branches.map((b) => b.reduce((sum, n) => sum + (picked[n.id]?.rank || 0), 0));
       const label = (i) => (branches.length === names.length ? names[i] : `Rama ${i + 1}`);
 
-      const summary = `<div class="card"><div class="tree-head"><h2 style="margin:0">${esc(t.spec?.name || 'Talentos')}</h2>${total}</div>
+      const summary = `<div class="frame"><h2 class="title">${esc(t.spec?.name || 'Talentos')}${total ? `<span class="right num">${total}</span>` : ''}</h2>
         <div class="split num">${spent.map((v, i) => `<span><b>${v}</b> ${esc(label(i))}</span>`).join('')}</div>
-        ${t.importString ? `<p class="hint">Código de importación: <code>${esc(t.importString)}</code></p>` : ''}</div>`;
-      return summary + branches.map((b, i) => `<div class="card">
-        <div class="tree-head"><h2 style="margin:0">${esc(label(i))}</h2><span class="pts num">${spent[i]}</span></div>
+        ${t.importString ? `<p class="code" aria-label="Código de importación">${esc(t.importString)}</p>` : ''}</div>`;
+      return summary + branches.map((b, i) => `<div class="frame">
+        <h2 class="title">${esc(label(i))}<span class="right num">${spent[i]}</span></h2>
         <div class="tree-scroll">${treeHtml(tr, b, step)}</div>
       </div>`).join('');
     }).join('');
@@ -337,8 +331,8 @@
     if (!i) return;
     const tip = arr(i.tooltip);
     const lines = (tip.length ? tip : [{ l: i.name, lc: null }]).map((l, idx) => `
-      <div class="ln"><span style="color:${idx === 0 ? `var(--q${i.quality ?? 1})` : hex(l.lc, 'var(--text)')}">${wowText(l.l || '')}</span>
-      ${l.r ? `<span class="r" style="color:${hex(l.rc, 'var(--text)')}">${wowText(l.r)}</span>` : ''}</div>`).join('');
+      <div class="ln"><span style="color:${idx === 0 ? `var(--q${i.quality ?? 1})` : hex(l.lc, '#ffffff')}">${wowText(l.l || '')}</span>
+      ${l.r ? `<span class="r" style="color:${hex(l.rc, '#ffffff')}">${wowText(l.r)}</span>` : ''}</div>`).join('');
     openSheet(`<div class="tt-head">${slotHtml(i, slot).replace('<button', '<span').replace('</button>', '</span>')}
       <div class="tt">${lines}</div></div>
       ${i.tooltipFromCache ? '<p class="hint">Texto guardado de una captura anterior.</p>' : ''}`);
@@ -354,11 +348,11 @@
     const entries = pick ? all.filter((e) => e.id === pick.entry) : all;
     openSheet(entries.map((e) => `
       <div class="tt-head">
-        <span class="slot" style="--q:${pick ? 'var(--amber-400)' : 'var(--stone-600)'}">${e.icon ? `<img src="${icon(e.icon)}" alt="" onerror="this.remove()">` : ''}</span>
+        <span class="slot" style="--q:${pick ? 'var(--wow-gold)' : '#4a4a4a'}">${e.icon ? `<img src="${icon(e.icon)}" alt="" onerror="this.remove()">` : ''}</span>
         <div class="tt"><div class="ln"><span style="color:var(--q1)">${esc(e.name || 'Talento')}</span></div>
         <div class="ln"><span class="muted">Rango ${pick ? pick.rank : 0}/${e.maxRanks || n.maxRanks || 1}</span></div></div>
       </div>
-      ${e.desc ? `<p class="tt-desc">${wowText(e.desc)}</p>` : ''}`).join('<hr style="border:0;border-top:1px solid #3b4a7a;margin:1rem 0">'));
+      ${e.desc ? `<p class="tt-desc">${wowText(e.desc)}</p>` : ''}`).join('<hr style="border:0;border-top:1px solid #555;margin:1rem 0">'));
   }
 
   // ---------- Render ----------
