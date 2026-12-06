@@ -106,24 +106,26 @@
     const color = CLASS_COLORS[c.class?.file] || 'var(--parchment)';
     const many = state.list.length > 1 && !state.viewing;
     const avg = avgItemLevel(d.gear);
-    return `<header class="hero frame" style="--class:${color}">
+    return `<div class="appbar">
+      <a class="brand" href="/" aria-label="Forever Armory, inicio"><img src="/app/icons/mark.svg" alt="" width="28" height="28"><span>Forever Armory</span></a>
+      <button class="iconbtn" data-open="search" aria-label="Buscar personajes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+      <button class="iconbtn" data-share-char aria-label="Compartir el personaje como imagen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
+    </div>
+    <header class="hero frame" style="--class:${color}">
       <button class="who" data-open="chars" ${many ? 'aria-haspopup="dialog" aria-label="Cambiar de personaje"' : 'disabled'}>
         ${portrait(c.class?.file, c.level)}
         <span class="id">
           <span class="name" role="heading" aria-level="1">${esc(c.name)}</span>
           <span class="sub">Nivel ${esc(c.level ?? '?')} · ${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></span>
           ${c.guild?.name ? `<span class="guildtag">&lt;${esc(c.guild.name)}&gt;${c.guild.rank ? ` · ${esc(c.guild.rank)}` : ''}</span>` : ''}
+          <span class="updated">${c.realm && c.realm !== 'Forever' ? `${esc(c.realm)} · ` : ''}Actualizado ${esc(ago(c.capturedAt))}</span>
         </span>
         ${many ? '<span class="caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>' : ''}
       </button>
       ${avg ? `<div class="ilvl-badge"><b class="num">${fmt(avg, 1)}</b><span>Nivel obj.</span></div>` : ''}
     </header>
     ${state.viewing ? `<div class="viewing"><span>${state.viewing.type === 'public' ? 'Perfil público' : 'Ficha de un miembro de tu hermandad'}</span>${state.me ? `<button data-back>Volver a ${esc(state.me.name)}</button>` : '<button data-open="search">Buscar otro</button>'}</div>` : ''}
-    <div class="toolbar">
-      <span class="grow">${c.realm && c.realm !== 'Forever' ? `${esc(c.realm)} · ` : ''}Actualizado ${esc(ago(c.capturedAt))}</span>
-      <button class="iconbtn" data-open="search" aria-label="Buscar personajes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
-      <button class="iconbtn" data-share-char aria-label="Compartir el personaje como imagen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
-    </div>`;
+`;
   }
 
   function charsSheet() {
@@ -449,9 +451,8 @@
   });
 
   function frameRect(ctx, x, y, w, h) {
-    ctx.fillStyle = '#120b07'; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
-    ctx.strokeStyle = '#6b5329'; ctx.lineWidth = 2; ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
+    ctx.fillStyle = '#120d0a'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 20); ctx.fill();
+    ctx.strokeStyle = 'rgba(197,173,127,0.28)'; ctx.lineWidth = 2; ctx.stroke();
   }
 
   function iconAt(ctx, img, x, y, size, color) {
@@ -466,7 +467,7 @@
     ctx.save();
     ctx.shadowColor = glow; ctx.shadowBlur = 40;
     const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-    g.addColorStop(0, '#fff3b8'); g.addColorStop(0.3, '#ffd100'); g.addColorStop(0.7, '#a8730f'); g.addColorStop(1, '#5c3d08');
+    g.addColorStop(0, '#c5ad7f'); g.addColorStop(1, '#c5ad7f');
     ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill();
     ctx.shadowBlur = 0;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
@@ -478,9 +479,9 @@
     if (level) {
       const bx = cx - r * 0.72; const by = cy + r * 0.72; const br = r * 0.3;
       ctx.beginPath(); ctx.arc(bx, by, br + 3, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill();
-      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fillStyle = '#c9a227'; ctx.fill();
-      ctx.beginPath(); ctx.arc(bx, by, br - 4, 0, Math.PI * 2); ctx.fillStyle = '#1e130a'; ctx.fill();
-      ctx.fillStyle = '#ffd100'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fillStyle = '#c5ad7f'; ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, br - 4, 0, Math.PI * 2); ctx.fillStyle = '#0b0807'; ctx.fill();
+      ctx.fillStyle = '#e3cfa4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = `700 ${Math.round(br * 0.95)}px "Open Sans"`; ctx.fillText(String(level), bx, by + 1);
       ctx.textBaseline = 'alphabetic';
     }
@@ -489,14 +490,14 @@
   // Pie con la marca: escudo + nombre + web
   async function brandAt(ctx, x, y, h, align = 'left') {
     const mark = await loadImg('/app/icons/mark.svg');
-    const mw = h * (340 / 416);
-    ctx.font = `700 ${Math.round(h * 0.42)}px Cinzel`;
+    const mw = h;
+    ctx.font = `700 ${Math.round(h * 0.34)}px Cinzel`;
     const t1 = 'Forever Armory';
-    const tw = ctx.measureText(t1).width;
+    const tw = ctx.measureText(t1.toUpperCase()).width;
     const x0 = align === 'right' ? x - mw - 14 - tw : x;
     if (mark) ctx.drawImage(mark, x0, y, mw, h);
-    ctx.textAlign = 'left'; ctx.fillStyle = '#ffd100';
-    ctx.fillText(t1, x0 + mw + 14, y + h * 0.5);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#c5ad7f';
+    ctx.fillText(t1.toUpperCase(), x0 + mw + 14, y + h * 0.52);
     ctx.font = `400 ${Math.round(h * 0.3)}px "Open Sans"`; ctx.fillStyle = '#8a7a5f';
     ctx.fillText('armory.bahiga.es', x0 + mw + 14, y + h * 0.9);
   }
@@ -557,7 +558,7 @@
     const H = Math.max(pad * 2 + iconS, pad + rows.reduce((h, r) => h + (r.big ? 50 : 40), 0) + pad) + 110;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
-    ctx.fillStyle = '#170e09'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#0b0807'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(8,10,32,0.97)'; ctx.fillRect(16, 16, W - 32, H - 126);
     ctx.strokeStyle = '#000'; ctx.lineWidth = 6; ctx.strokeRect(13, 13, W - 26, H - 120);
     ctx.strokeStyle = '#8f8f8f'; ctx.lineWidth = 3; ctx.strokeRect(17, 17, W - 34, H - 128);
@@ -569,7 +570,7 @@
       if (r.r) { ctx.fillStyle = r.rc; ctx.textAlign = 'right'; ctx.fillText(r.r, W - pad, y); }
       y += r.big ? 50 : 40;
     }
-    ctx.textAlign = 'left'; ctx.font = '700 32px Cinzel'; ctx.fillStyle = '#ffd100';
+    ctx.textAlign = 'left'; ctx.font = '700 32px Cinzel'; ctx.fillStyle = '#e3cfa4';
     ctx.fillText(state.current?.name || '', 24, H - 42);
     await brandAt(ctx, W - 24, H - 90, 72, 'right');
     await shareCanvas(cv, `${(i.name || 'objeto').replace(/[^\p{L}\p{N}]+/gu, '-')}.png`, i.name);
@@ -583,13 +584,13 @@
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
     const g = ctx.createRadialGradient(W / 2, -100, 50, W / 2, -100, 900);
-    g.addColorStop(0, 'rgba(160,82,24,0.45)'); g.addColorStop(1, 'rgba(23,14,9,0)');
-    ctx.fillStyle = '#170e09'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    g.addColorStop(0, 'rgba(197,173,127,0.16)'); g.addColorStop(1, 'rgba(11,8,7,0)');
+    ctx.fillStyle = '#0b0807'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
     // Cabecera
     const cls = CLASS_COLORS[c.class?.file] || '#ebdec2';
     portraitAt(ctx, await loadImg(classIcon(c.class?.file)), pad + 62, pad + 70, 66, c.level, cls);
-    ctx.textAlign = 'left'; ctx.fillStyle = '#ffd100'; ctx.font = '700 64px Cinzel';
+    ctx.textAlign = 'left'; ctx.fillStyle = '#e3cfa4'; ctx.font = '700 64px Cinzel';
     ctx.fillText(fitText(ctx, c.name, W - pad * 2 - 150 - 220), pad + 150, pad + 62);
     ctx.font = '400 32px "Open Sans"'; ctx.fillStyle = '#b8a888';
     const sub = `Nivel ${c.level ?? '?'} · ${c.race?.name || ''} `;
@@ -597,7 +598,7 @@
     ctx.fillStyle = cls; ctx.font = '700 32px "Open Sans"'; ctx.fillText(c.class?.name || '', pad + 150 + ctx.measureText(sub).width, pad + 108);
     if (c.guild?.name) { ctx.font = '400 26px "Open Sans"'; ctx.fillStyle = '#8a7a5f'; ctx.fillText(`<${c.guild.name}>`, pad + 150, pad + 146); }
     const avg = avgItemLevel(d.gear);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#ffd100'; ctx.font = '700 84px Cinzel';
+    ctx.textAlign = 'right'; ctx.fillStyle = '#e3cfa4'; ctx.font = '700 84px Cinzel';
     ctx.fillText(avg ? fmt(avg, 1) : '—', W - pad, pad + 84);
     ctx.font = '600 22px "Open Sans"'; ctx.fillStyle = '#8a7a5f'; ctx.fillText('NIVEL DE OBJETO', W - pad, pad + 120);
 
@@ -638,7 +639,7 @@
       const names = BRANCHES[c.class?.file] || [];
       talents = branches.map((b, k) => `${b.reduce((s2, n) => s2 + ((tr.nodes || {})[n.id]?.rank || 0), 0)} ${branches.length === names.length ? names[k] : ''}`.trim()).join('  ·  ');
     }
-    ctx.textAlign = 'left'; ctx.font = '600 28px "Open Sans"'; ctx.fillStyle = '#ffd100';
+    ctx.textAlign = 'left'; ctx.font = '600 28px "Open Sans"'; ctx.fillStyle = '#c5ad7f';
     if (talents) ctx.fillText(fitText(ctx, `Talentos: ${talents}`, W - pad * 2), pad, 1196);
     await brandAt(ctx, W - pad, H - 110, 76, 'right');
     await shareCanvas(cv, `${c.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.png`, c.name);
