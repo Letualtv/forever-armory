@@ -15,5 +15,7 @@ php artisan migrate --force
 php artisan config:cache
 php artisan route:cache
 
-chown -R www-data:www-data storage bootstrap/cache database
+# Usuario del pool PHP propio (forever) si existe; si no, www-data
+APP_USER=$(id -u forever >/dev/null 2>&1 && echo forever || echo www-data)
+chown -R "$APP_USER:$APP_USER" storage bootstrap/cache database
 echo "Despliegue terminado: $(date)"

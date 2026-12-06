@@ -2,26 +2,9 @@
 
 GitHub Actions pasa los tests en cada push y, en `main`, sube `api/` al servidor por SSH y ejecuta `api/deploy/remote.sh` (migraciones y caché). La base de datos es SQLite en `/var/www/forever-armory/database/database.sqlite`.
 
-## Una sola vez en el servidor
+## Una sola vez en el servidor (nginx + PHP 8.2)
 
-```bash
-apt install -y php8.3-fpm php8.3-sqlite3 php8.3-mbstring php8.3-xml php8.3-curl rsync
-```
-
-Caddy (`/etc/caddy/Caddyfile`):
-
-```
-armory.bahiga.es {
-    root * /var/www/forever-armory/public
-    encode gzip
-    php_fastcgi unix//run/php/php8.3-fpm.sock
-    file_server
-}
-```
-
-`systemctl reload caddy`. Apunta el DNS de `armory.bahiga.es` (registro A) a la IP del servidor.
-
-Tras el primer despliegue, revisa `/var/www/forever-armory/.env` (sobre todo `APP_URL`).
+El servidor usa nginx y PHP-FPM 8.2 con un pool por web. Forever Armory tiene su propio usuario (`forever`), su pool (`/run/php/forever.sock`) y su sitio (`/etc/nginx/sites-available/armory.bahiga.es`). Ver los comandos en el historial del proyecto o en `api/deploy/server-setup.sh`.
 
 ## Secrets del repo (Settings > Secrets and variables > Actions)
 
