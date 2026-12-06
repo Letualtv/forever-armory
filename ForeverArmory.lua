@@ -505,7 +505,8 @@ local function Snapshot(reason)
     reason = reason,
     client = { version = version, build = build, date = date, interface = interface, locale = GetLocale() },
     name = name,
-    public = (ForeverArmoryDB.public and ForeverArmoryDB.public[key]) and true or false,
+    -- Público por defecto; /farm privado lo oculta del buscador
+    public = not (ForeverArmoryDB.private and ForeverArmoryDB.private[key]),
     firstName = firstName,
     surname = surname,
     realm = realm,
@@ -623,7 +624,17 @@ frame:SetScript("OnEvent", function(_, event)
       if key:sub(1, 1) == "-" then ForeverArmoryDB.characters[key] = nil end
     end
     local after = resolve("C_Timer.After")
+    -- Aviso único por personaje: el perfil es público por defecto
+    ForeverArmoryDB.noticed = ForeverArmoryDB.noticed or {}
+    local function Notice()
+      local key = CharKey()
+      if key and not ForeverArmoryDB.noticed[key] and not (ForeverArmoryDB.private and ForeverArmoryDB.private[key]) then
+        ForeverArmoryDB.noticed[key] = true
+        Print("Tu personaje es visible en |cffc5ad7farmory.bahiga.es|r (sin el oro). Escribe /farm privado para ocultarlo.")
+      end
+    end
     if after then
+      after(10, Notice)
       after(4, function() QueueSnapshot("login") end)
       after(8, RequestRoster)
     else
@@ -822,7 +833,7 @@ local function Status()
   for _ in pairs(ForeverArmoryDB.characters) do n = n + 1 end
   local last = ForeverArmoryDB.lastSaved and date("%d/%m %H:%M:%S", ForeverArmoryDB.lastSaved) or "nunca"
   local key = CharKey()
-  local pub = ForeverArmoryDB.public and ForeverArmoryDB.public[key]
+  local pub = not (ForeverArmoryDB.private and ForeverArmoryDB.private[key])
   Print("versión " .. GetVersion() .. " | personajes guardados: " .. n .. " | última captura: " .. last
     .. " | perfil: " .. (pub and "|cff1eff00público|r" or "privado"))
   Print("Recuerda: el archivo solo se escribe en disco al hacer /reload o salir.")
@@ -838,19 +849,15 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     DumpGear()
   elseif cmd == "stats" then
     DumpStats()
-  elseif cmd == "publico" or cmd == "público" then
+  elseif cmd == "publico" or cmd == "público" or cmd == "privado" then
     local key, name = CharKey()
-    ForeverArmoryDB.public = ForeverArmoryDB.public or {}
-    local arg = (msg or ""):lower():match("^%S+%s+(%S+)")
-    local on
-    if arg == "on" or arg == "si" or arg == "sí" then on = true
-    elseif arg == "off" or arg == "no" then on = false
-    else on = not ForeverArmoryDB.public[key] end
-    ForeverArmoryDB.public[key] = on or nil
-    if on then
-      Print(name .. " ahora es |cff1eff00público|r: aparecerá en el buscador de la web. Haz /farm sync para aplicarlo.")
+    ForeverArmoryDB.private = ForeverArmoryDB.private or {}
+    local hide = cmd == "privado"
+    ForeverArmoryDB.private[key] = hide or nil
+    if hide then
+      Print(name .. " ahora es |cffff4040privado|r: no sale en el buscador; solo lo ve quien tenga tu enlace y tu hermandad. Haz /farm sync para aplicarlo.")
     else
-      Print(name .. " ahora es |cffff4040privado|r: solo lo ve quien tenga tu enlace y tu hermandad. Haz /farm sync para aplicarlo.")
+      Print(name .. " ahora es |cff1eff00público|r: aparece en el buscador de armory.bahiga.es. Haz /farm sync para aplicarlo.")
     end
   elseif cmd == "probe" then
     Probe()
@@ -879,7 +886,7 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
   else
     Print("comandos:")
     Print("  /farm sync - guarda y recarga para que el uploader lo suba ya")
-    Print("  /farm publico - muestra u oculta este personaje en el buscador de la web")
+    Print("  /farm privado | /farm publico - oculta o muestra este personaje en el buscador de la web")
     Print("  /farm api  - comprueba qué funciones tiene el cliente")
     Print("  /farm dump - lista tu equipo")
     Print("  /farm stats - muestra tus estadísticas")

@@ -46,6 +46,8 @@ class PublicController extends Controller
         abort_if(! $c || ! $c->current, 404);
 
         $payload = $c->current;
+        // El oro solo lo ve el dueño desde su enlace
+        unset($payload['money']);
         $gear = $payload['gear'] ?? [];
         $missing = collect($gear)->filter(fn ($i) => empty($i['tooltip']) && ! empty($i['itemString']))->pluck('itemString');
         if ($missing->isNotEmpty()) {

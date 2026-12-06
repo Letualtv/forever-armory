@@ -185,7 +185,7 @@
       <dl class="vitals">
         <div style="--v:#4ade80"><dt>Vida</dt><dd class="num">${fmt(d.stats?.health)}</dd></div>
         <div style="--v:${POWER_COLOR[d.stats?.powerType] || 'var(--parchment)'}"><dt>${esc(POWER[d.stats?.powerType] || 'Poder')}</dt><dd class="num">${fmt(d.stats?.power)}</dd></div>
-        <div><dt>Oro</dt><dd>${money(d.money)}</dd></div>
+        ${d.money != null ? `<div><dt>Oro</dt><dd>${money(d.money)}</dd></div>` : ''}
       </dl>
       ${groups || '<p class="state">Sin equipo.</p>'}
     </section>`;
@@ -424,11 +424,11 @@
   }
 
   function searchHtml(results, q) {
-    if (!q || q.length < 2) return `<p class="hint" style="text-align:center">Escribe al menos 2 letras.${state.list.length ? ' Salen tus personajes y' : ' Salen'} los perfiles que sus dueños han hecho públicos con /farm publico.</p>`;
+    if (!q || q.length < 2) return `<p class="hint" style="text-align:center">Escribe al menos 2 letras.${state.list.length ? ' Salen tus personajes y' : ' Salen'} los personajes de quienes usan el addon.</p>`;
     const own = ownMatches(q);
     const ownKeys = new Set(own.map((p) => `${p.name}|${p.realm}`));
     const others = results.filter((r) => !ownKeys.has(`${r.name}|${r.realm}`));
-    if (!own.length && !others.length) return '<p class="hint" style="text-align:center">Nadie con ese nombre o hermandad. Si es de otro jugador, tiene que activar /farm publico.</p>';
+    if (!own.length && !others.length) return '<p class="hint" style="text-align:center">Nadie con ese nombre o hermandad. Si es de otro jugador, puede que lo tenga oculto o no use el addon.</p>';
     const mine = own.map((p) => `<button class="mem" data-char="${esc(p.realm)}/${esc(p.name)}" style="--cc:${CLASS_COLORS[p.class?.file] || 'var(--parchment)'}">
       <span class="slot" style="--q:${CLASS_COLORS[p.class?.file] || '#4a3c25'}"><img src="${classIcon(p.class?.file)}" alt="" loading="lazy" onerror="this.remove()"></span>
       <span class="who2"><b>${esc(p.name)}${p.realm && p.realm !== 'Forever' ? ` ${esc(p.realm)}` : ''}</b><span>Nivel ${esc(p.level ?? '?')} · ${esc(p.class?.name || '')}</span></span>
@@ -493,7 +493,7 @@
         <ol class="steps">
           <li><div><b>Instala el addon</b><span>Copia la carpeta ForeverArmory en Interface/AddOns del cliente de Forever.</span></div></li>
           <li><div><b>Abre el uploader</b><span>Sube tus datos al cerrar sesión o al hacer <code>/reload</code>. No hace falta crear cuenta.</span></div></li>
-          <li><div><b>Escribe <code>/farm sync</code></b><span>Te da tu enlace privado y un QR para abrirlo en el móvil. Con <code>/farm publico</code> apareces en el buscador.</span></div></li>
+          <li><div><b>Escribe <code>/farm sync</code></b><span>Te da tu enlace privado y un QR para abrirlo en el móvil. Tu personaje sale en el buscador sin el oro; con <code>/farm privado</code> lo ocultas.</span></div></li>
         </ol>
       </div>
       ${footer()}`;

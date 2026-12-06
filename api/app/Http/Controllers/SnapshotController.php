@@ -119,7 +119,7 @@ class SnapshotController extends Controller
             'current' => $payload,
             'fingerprint' => $fingerprint,
             'avg_item_level' => $this->avgItemLevel($payload['gear'] ?? []),
-            'is_public' => (bool) ($payload['public'] ?? false),
+            'is_public' => (bool) ($payload['public'] ?? true),
         ]);
 
         $guildName = Arr::get($payload, 'guild.name');

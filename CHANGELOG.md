@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.0
+- Perfiles públicos por defecto (sin el oro); /farm privado los oculta y /farm publico los vuelve a mostrar. Aviso único en el chat.
+- Reputaciones: se capturan todas las facciones y se ven en la nueva pestaña Reputación.
+- Web: identidad nueva (emblema y tipografía), equipo en lista, buscador por nombre, apellido o hermandad.
+
 ## v0.1.0
 - Primera versión: captura equipo, estadísticas, habilidades y talentos en SavedVariables.
 - Comandos /farm api, dump, stats, save, status y reset.

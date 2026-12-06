@@ -143,7 +143,7 @@ img { display: block; }
 .toolbar .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Resumen: vida, poder y oro ---------- */
-.vitals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0 0 0.75rem; }
+.vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 0.5rem; margin: 0 0 0.75rem; }
 .vitals > div { padding: 0.75rem 0.5rem; border-radius: 0.875rem; background: var(--bz-panel); text-align: center; }
 .vitals dt { font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--parchment-3); }
 .vitals dd { margin: 0.25rem 0 0; font-weight: 700; font-size: 1.0625rem; color: var(--v, var(--parchment)); }

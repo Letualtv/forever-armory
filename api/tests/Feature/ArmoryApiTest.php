@@ -270,17 +270,19 @@ class ArmoryApiTest extends TestCase
 
     public function test_perfil_publico_y_buscador(): void
     {
-        $this->upload([$this->character(['guild' => ['name' => 'Los Golosos']])]);
+        $this->upload([$this->character(['public' => false, 'guild' => ['name' => 'Los Golosos']])]);
         $this->getJson('/api/search?q=Let')->assertOk()->assertJsonCount(0, 'results');
 
-        $this->upload([$this->character(['capturedAt' => 2000, 'public' => true, 'guild' => ['name' => 'Los Golosos']])]);
+        // Sin la marca (addon nuevo por defecto) es público
+        $this->upload([$this->character(['capturedAt' => 2000, 'money' => 12345, 'guild' => ['name' => 'Los Golosos']])]);
         $id = $this->getJson('/api/search?q=Let')->assertJsonCount(1, 'results')->json('results.0.id');
         $this->getJson('/api/search?q=golosos')->assertJsonCount(1, 'results');
         $this->getJson('/api/search?q=letual earth')->assertJsonCount(1, 'results');
         $this->getJson('/api/search?q=letual nadie')->assertJsonCount(0, 'results');
         $this->getJson('/api/search?q=x')->assertJsonCount(0, 'results');
 
-        $this->getJson("/api/public/{$id}")->assertOk()->assertJsonPath('snapshot.gear.1.name', 'Yelmo de Videntesal');
+        $this->getJson("/api/public/{$id}")->assertOk()->assertJsonPath('snapshot.gear.1.name', 'Yelmo de Videntesal')
+            ->assertJsonMissingPath('snapshot.money');
         $this->get("/p/{$id}")->assertOk()->assertSee('og:title', false)->assertSee('Letual', false);
 
         // Si lo vuelve a hacer privado, desaparece
