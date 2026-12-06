@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0c0a09">
   <meta name="robots" content="noindex">
   <title>Forever Armory</title>
+  <link rel="preload" href="/app/fonts/cinzel-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/app/app.css">
   <link rel="icon" href="/app/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/app/icon.svg">
@@ -20,22 +21,10 @@
   </main>
 
   <nav class="tabs" id="tabs" role="tablist" aria-label="Secciones" hidden>
-    <button class="tab" role="tab" data-tab="gear" aria-selected="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/></svg>
-      Equipo
-    </button>
-    <button class="tab" role="tab" data-tab="stats" aria-selected="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
-      Estadísticas
-    </button>
-    <button class="tab" role="tab" data-tab="talents" aria-selected="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M12 7v4m0 0l-5 6m5-6l5 6"/></svg>
-      Talentos
-    </button>
-    <button class="tab" role="tab" data-tab="profs" aria-selected="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14 4l6 6-9 9H5v-6l9-9zM12 6l6 6"/></svg>
-      Profesiones
-    </button>
+    <button class="tab" role="tab" data-tab="gear" aria-selected="true"><span class="tab-ic"><img alt="" data-wow="inv_chest_chain_05"></span>Equipo</button>
+    <button class="tab" role="tab" data-tab="stats" aria-selected="false"><span class="tab-ic"><img alt="" data-wow="spell_holy_wordfortitude"></span>Estadísticas</button>
+    <button class="tab" role="tab" data-tab="talents" aria-selected="false"><span class="tab-ic"><img alt="" id="tab-talents-ic" data-wow="ability_marksmanship"></span>Talentos</button>
+    <button class="tab" role="tab" data-tab="profs" aria-selected="false"><span class="tab-ic"><img alt="" data-wow="trade_blacksmithing"></span>Profesiones</button>
   </nav>
 
   <div class="sheet-bg" id="sheet-bg"></div>

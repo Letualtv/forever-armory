@@ -47,6 +47,10 @@
   }
 
   const icon = (id) => (id ? `/api/icons/${encodeURIComponent(id)}.png` : '');
+  // Iconos originales de WoW por nombre (misma CDN que usa el servidor para los objetos)
+  const WOW_CDN = 'https://wow.zamimg.com/images/wow/icons/large/';
+  const wowIcon = (name) => `${WOW_CDN}${name}.jpg`;
+  const classIcon = (file) => wowIcon(`classicon_${String(file || 'warrior').toLowerCase()}`);
 
   function slotHtml(item, slot, { small = false } = {}) {
     const q = item ? `var(--q${item.quality ?? 1})` : '';
@@ -88,18 +92,28 @@
   // ---------- Vistas ----------
   function header(d, c) {
     const color = CLASS_COLORS[c.class?.file] || 'var(--text)';
-    const chips = state.list.length > 1
-      ? `<div class="switch" role="group" aria-label="Personajes">${state.list.map((p) => `
-          <button class="chip" data-char="${esc(p.realm)}/${esc(p.name)}" aria-pressed="${p.realm === c.realm && p.name === c.name}">
-            ${esc(p.name)} <span class="faint num">${esc(p.level ?? '')}</span>
-          </button>`).join('')}</div>`
-      : '';
+    const many = state.list.length > 1;
     return `<header class="head" style="--class:${color}">
-      ${chips}
-      <h1 class="name">${esc(c.name)}</h1>
-      <p class="sub">Nivel ${esc(c.level ?? '?')} · ${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></p>
+      <button class="who" data-open="chars" ${many ? 'aria-haspopup="dialog" aria-label="Cambiar de personaje"' : 'disabled'}>
+        <span class="portrait"><img src="${classIcon(c.class?.file)}" alt="" onerror="this.remove()"></span>
+        <span>
+          <span class="name" role="heading" aria-level="1" style="display:block">${esc(c.name)}</span>
+          <span class="sub" style="display:block">Nivel ${esc(c.level ?? '?')} · ${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></span>
+        </span>
+        ${many ? '<span class="caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>' : ''}
+      </button>
       <div class="meta">${c.realm && c.realm !== 'Forever' ? `<span>${esc(c.realm)}</span>` : ''}<span>Actualizado ${esc(ago(c.capturedAt))}</span></div>
     </header>`;
+  }
+
+  function charsSheet() {
+    openSheet(`<h2 class="sheet-title">Personajes</h2><ul class="chars">${state.list.map((p) => {
+      const cur = p.realm === state.current.realm && p.name === state.current.name;
+      return `<li><button class="char" data-char="${esc(p.realm)}/${esc(p.name)}" aria-current="${cur}" style="--class:${CLASS_COLORS[p.class?.file] || 'var(--text)'}">
+        <span class="portrait"><img src="${classIcon(p.class?.file)}" alt="" onerror="this.remove()"></span>
+        <span><b>${esc(p.name)}</b><span>Nivel ${esc(p.level ?? '?')} · ${esc(p.class?.name || '')}</span></span>
+      </button></li>`;
+    }).join('')}</ul>`);
   }
 
   function gearPanel(d, c) {
@@ -353,6 +367,9 @@
     const c = state.current;
     app.innerHTML = header(d, c) + gearPanel(d, c) + statsPanel(d) + talentsPanel(d) + profsPanel(d);
     $('#tabs').hidden = false;
+    document.querySelectorAll('[data-wow]').forEach((img) => { if (!img.src) img.src = wowIcon(img.dataset.wow); });
+    const specIcon = d.talents?.spec?.icon;
+    if (specIcon) $('#tab-talents-ic').src = icon(specIcon);
     document.title = `${c.name} · Forever Armory`;
   }
 
@@ -366,8 +383,9 @@
   document.addEventListener('click', (e) => {
     const tab = e.target.closest('.tab');
     if (tab) return setTab(tab.dataset.tab);
+    if (e.target.closest('[data-open="chars"]')) return charsSheet();
     const chip = e.target.closest('[data-char]');
-    if (chip) { location.hash = chip.dataset.char; return; }
+    if (chip) { closeSheet(); location.hash = chip.dataset.char; return; }
     const node = e.target.closest('.node');
     if (node) return talentSheet(node.dataset.tree, node.dataset.node);
     const slot = e.target.closest('[data-slot]');
