@@ -214,11 +214,17 @@ class ArmoryApiTest extends TestCase
 
         $this->get('/api/icons/133117.png')->assertOk();
         $this->get('/api/icons/1.png')->assertNotFound();
+
+        Icon::create(['file_data_id' => 135600, 'name' => 'Spell_Nature_Lightning']);
+        $this->get('/api/icons/135600.png')
+            ->assertRedirect('https://wow.zamimg.com/images/wow/icons/large/spell_nature_lightning.jpg');
     }
 
     public function test_pagina_publica_minima(): void
     {
         $publicId = $this->upload([$this->character()])->json('publicId');
         $this->get("/a/{$publicId}")->assertOk()->assertSee('Forever Armory');
+        $this->get("/a/{$publicId}/manifest.webmanifest")->assertOk()->assertJsonPath('start_url', "/a/{$publicId}");
+        $this->get('/a/noexiste/manifest.webmanifest')->assertNotFound();
     }
 }

@@ -11,3 +11,5 @@
 - Reino corregido cuando el cliente lo devuelve vacío.
 - Uploader: subidas comprimidas con gzip y envío de árboles de talentos.
 - API: historial ligero (captura completa solo si cambia equipo, nivel o talentos) y caché de tooltips sin reescrituras.
+- Web (PWA) en /a/{id}: equipo con tooltips, estadísticas, árbol de talentos y profesiones; instalable y con caché sin conexión.
+- Iconos: importación del listfile desde URL y redirección a CDN si no hay PNG local.

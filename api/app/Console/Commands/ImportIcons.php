@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 // Importa del listfile de la comunidad (líneas "fileDataID;ruta") solo los iconos.
 class ImportIcons extends Command
 {
-    protected $signature = 'armory:import-icons {path : Ruta al listfile CSV}';
+    protected $signature = 'armory:import-icons {path=https://github.com/wowdev/wow-listfile/releases/latest/download/community-listfile.csv : Ruta o URL del listfile CSV}';
 
     protected $description = 'Importa la relación fileDataID -> nombre de icono desde el listfile';
 

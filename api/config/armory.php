@@ -17,4 +17,7 @@ return [
 
     // Carpeta con los PNG de iconos (nombre del icono en minúsculas + .png)
     'icons_path' => env('ARMORY_ICONS_PATH', storage_path('app/icons')),
+
+    // Si el PNG no está en local, se redirige a esta CDN por nombre de icono (vacío = 404)
+    'icons_cdn' => env('ARMORY_ICONS_CDN', 'https://wow.zamimg.com/images/wow/icons/large'),
 ];
