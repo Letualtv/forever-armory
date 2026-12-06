@@ -12,10 +12,14 @@ fi
 [ -f database/database.sqlite ] || touch database/database.sqlite
 
 php artisan migrate --force
+php artisan optimize:clear >/dev/null
 php artisan config:cache
 php artisan route:cache
 
 # Usuario del pool PHP propio (forever) si existe; si no, www-data
 APP_USER=$(id -u forever >/dev/null 2>&1 && echo forever || echo www-data)
 chown -R "$APP_USER:$APP_USER" storage bootstrap/cache database
+# OPcache guarda el PHP compilado: recarga suave de PHP-FPM para servir el código nuevo
+systemctl reload php8.2-fpm 2>/dev/null || true
+
 echo "Despliegue terminado: $(date)"
