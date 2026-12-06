@@ -208,61 +208,91 @@
     </section>`;
   }
 
+  // Nombres de las tres ramas clásicas por clase, en el orden de izquierda a derecha.
+  const BRANCHES = {
+    WARRIOR: ['Armas', 'Furia', 'Protección'], PALADIN: ['Sagrado', 'Protección', 'Reprensión'],
+    HUNTER: ['Dominio de bestias', 'Puntería', 'Supervivencia'], ROGUE: ['Asesinato', 'Combate', 'Sutileza'],
+    PRIEST: ['Disciplina', 'Sagrado', 'Sombra'], SHAMAN: ['Elemental', 'Mejora', 'Restauración'],
+    MAGE: ['Arcano', 'Fuego', 'Escarcha'], WARLOCK: ['Aflicción', 'Demonología', 'Destrucción'],
+    DRUID: ['Equilibrio', 'Combate feral', 'Restauración'],
+  };
+
+  // Separa el árbol en ramas por los huecos grandes entre columnas.
+  function splitBranches(nodes) {
+    const xs = [...new Set(nodes.map((n) => n.x))].sort((a, b) => a - b);
+    const diffs = xs.slice(1).map((v, i) => v - xs[i]);
+    const step = Math.min(...diffs.filter((v) => v > 0));
+    const groups = [[xs[0]]];
+    diffs.forEach((dv, i) => { if (dv > step * 2) groups.push([]); groups[groups.length - 1].push(xs[i + 1]); });
+    return groups.map((g) => nodes.filter((n) => n.x >= g[0] && n.x <= g[g.length - 1]));
+  }
+
+  function treeHtml(tr, nodes, scaleStep) {
+    const xs = [...new Set(nodes.map((n) => n.x))].sort((a, b) => a - b);
+    const ys = [...new Set(nodes.map((n) => n.y))].sort((a, b) => a - b);
+    const scale = 56 / scaleStep;
+    const pad = 28;
+    const minX = xs[0]; const minY = state.treeMinY;
+    const pos = (n) => ({ x: (n.x - minX) * scale + pad, y: (n.y - minY) * scale + pad });
+    const w = (xs[xs.length - 1] - minX) * scale + pad * 2;
+    const h = (state.treeMaxY - minY) * scale + pad * 2;
+    const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+    const picked = tr.nodes || {};
+    const lines = nodes.flatMap((n) => arr(n.edges).filter((e) => byId[e.to]).map((e) => {
+      const a = pos(n); const b = pos(byId[e.to]);
+      return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${picked[n.id] && picked[e.to] ? 'on' : ''}"/>`;
+    })).join('');
+    const html = nodes.map((n) => {
+      const p = pos(n);
+      const pick = picked[n.id];
+      const entries = arr(n.entries);
+      const entry = (pick && entries.find((e) => e.id === pick.entry)) || entries[0] || {};
+      const rank = pick ? pick.rank : 0;
+      const max = entry.maxRanks || n.maxRanks || 1;
+      return `<button class="node ${pick ? 'on' : ''} ${entries.length > 1 ? 'round' : ''}" style="left:${p.x}px;top:${p.y}px"
+        data-tree="${tr.treeId}" data-node="${n.id}" aria-label="${esc(entry.name || 'Talento')}, ${rank} de ${max}">
+        ${entry.icon ? `<img src="${icon(entry.icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+        <span class="rk num">${rank}/${max}</span>
+      </button>`;
+    }).join('');
+    return `<div class="tree" style="width:${w}px;height:${h}px"><svg width="${w}" height="${h}" aria-hidden="true">${lines}</svg>${html}</div>`;
+  }
+
   function talentsPanel(d) {
     const t = d.talents;
+    const open = state.tab === 'talents' ? 'on' : '';
     if (!arr(t?.trees).length) {
-      return `<section class="panel ${state.tab === 'talents' ? 'on' : ''}" data-panel="talents" role="tabpanel"><p class="state">Sin datos de talentos.</p></section>`;
+      return `<section class="panel ${open}" data-panel="talents" role="tabpanel"><p class="state">Sin datos de talentos.</p></section>`;
     }
+    const names = BRANCHES[state.current?.class?.file] || [];
     const blocks = arr(t.trees).map((tr) => {
       const def = state.trees[tr.treeId];
       const cur = arr(tr.currency)[0];
-      const head = `<div class="tree-head"><h2 style="margin:0">${esc(t.spec?.name || 'Talentos')}</h2>
-        ${cur ? `<span class="pts num">${fmt(cur.spent)}<span class="faint" style="font-size:0.875rem"> / ${fmt(cur.max ?? cur.spent + cur.available)}</span></span>` : ''}</div>`;
-      if (!def) return `<div class="card">${head}<div class="skel" style="height:8rem"></div></div>`;
-      if (def.error) return `<div class="card">${head}<p class="hint">El árbol aún no está en el servidor. Haz /farm sync en el juego.</p></div>`;
+      const total = cur ? `<span class="pts num">${fmt(cur.spent)}<span class="faint" style="font-size:0.875rem"> / ${fmt(cur.max ?? cur.spent + cur.available)}</span></span>` : '';
+      if (!def) return `<div class="card"><div class="skel" style="height:8rem"></div></div>`;
+      if (def.error) return `<div class="card"><p class="hint">El árbol aún no está en el servidor. Haz /farm sync en el juego.</p></div>`;
 
       const nodes = arr(def.nodes).filter((n) => n.visible !== false && n.x != null);
       const xs = [...new Set(nodes.map((n) => n.x))].sort((a, b) => a - b);
       const ys = [...new Set(nodes.map((n) => n.y))].sort((a, b) => a - b);
-      const minStep = (arr) => arr.slice(1).reduce((m, v, i) => Math.min(m, v - arr[i] || m), Infinity);
-      const step = Math.min(minStep(xs), minStep(ys));
-      const scale = Number.isFinite(step) && step > 0 ? 56 / step : 0.06;
-      const pad = 28;
-      const minX = xs[0]; const minY = ys[0];
-      const pos = (n) => ({ x: (n.x - minX) * scale + pad, y: (n.y - minY) * scale + pad });
-      const w = (xs[xs.length - 1] - minX) * scale + pad * 2;
-      const h = (ys[ys.length - 1] - minY) * scale + pad * 2;
-      const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+      const minStep = (a) => a.slice(1).reduce((m, v, i) => Math.min(m, v - a[i] || m), Infinity);
+      const step = Math.min(minStep(xs), minStep(ys)) || 600;
+      state.treeMinY = ys[0]; state.treeMaxY = ys[ys.length - 1];
       const picked = tr.nodes || {};
+      const branches = splitBranches(nodes);
+      const spent = branches.map((b) => b.reduce((sum, n) => sum + (picked[n.id]?.rank || 0), 0));
+      const label = (i) => (branches.length === names.length ? names[i] : `Rama ${i + 1}`);
 
-      const lines = nodes.flatMap((n) => arr(n.edges).filter((e) => byId[e.to]).map((e) => {
-        const a = pos(n); const b = pos(byId[e.to]);
-        const on = picked[n.id] && picked[e.to];
-        return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${on ? 'on' : ''}"/>`;
-      })).join('');
-
-      const html = nodes.map((n) => {
-        const p = pos(n);
-        const pick = picked[n.id];
-        const entries = arr(n.entries);
-        const entry = (pick && entries.find((e) => e.id === pick.entry)) || entries[0] || {};
-        const rank = pick ? pick.rank : 0;
-        const max = entry.maxRanks || n.maxRanks || 1;
-        return `<button class="node ${pick ? 'on' : ''} ${entries.length > 1 ? 'round' : ''}" style="left:${p.x}px;top:${p.y}px"
-          data-tree="${tr.treeId}" data-node="${n.id}" aria-label="${esc(entry.name || 'Talento')}, ${rank} de ${max}">
-          ${entry.icon ? `<img src="${icon(entry.icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
-          ${max > 1 || rank ? `<span class="rk num">${rank}/${max}</span>` : ''}
-        </button>`;
-      }).join('');
-
-      return `<div class="card">${head}
-        <div class="tree-scroll"><div class="tree" style="width:${w}px;height:${h}px">
-          <svg width="${w}" height="${h}" aria-hidden="true">${lines}</svg>${html}
-        </div></div>
-        <p class="hint">Toca un talento para ver qué hace. Desliza para ver el árbol entero.</p>
-      </div>`;
+      const summary = `<div class="card"><div class="tree-head"><h2 style="margin:0">${esc(t.spec?.name || 'Talentos')}</h2>${total}</div>
+        <div class="split num">${spent.map((v, i) => `<span><b>${v}</b> ${esc(label(i))}</span>`).join('')}</div>
+        ${t.importString ? `<p class="hint">Código de importación: <code>${esc(t.importString)}</code></p>` : ''}</div>`;
+      return summary + branches.map((b, i) => `<div class="card">
+        <div class="tree-head"><h2 style="margin:0">${esc(label(i))}</h2><span class="pts num">${spent[i]}</span></div>
+        <div class="tree-scroll">${treeHtml(tr, b, step)}</div>
+      </div>`).join('');
     }).join('');
-    return `<section class="panel ${state.tab === 'talents' ? 'on' : ''}" data-panel="talents" role="tabpanel">${blocks}</section>`;
+    return `<section class="panel ${open}" data-panel="talents" role="tabpanel">${blocks}
+      <p class="hint" style="text-align:center">Toca un talento para ver qué hace.</p></section>`;
   }
 
   // ---------- Hoja de detalle ----------
