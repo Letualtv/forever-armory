@@ -98,7 +98,7 @@
       ${chips}
       <h1 class="name">${esc(c.name)}</h1>
       <p class="sub">Nivel ${esc(c.level ?? '?')} · ${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></p>
-      <div class="meta"><span>${esc(c.realm)}</span><span>Actualizado ${esc(ago(c.capturedAt))}</span></div>
+      <div class="meta">${c.realm && c.realm !== 'Forever' ? `<span>${esc(c.realm)}</span>` : ''}<span>Actualizado ${esc(ago(c.capturedAt))}</span></div>
     </header>`;
   }
 

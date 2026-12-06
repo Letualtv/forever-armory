@@ -216,6 +216,17 @@ class ArmoryApiTest extends TestCase
             ->assertJsonPath('character.capturedAt', 1000);
     }
 
+    public function test_renombra_por_guid_nombre_y_apellido(): void
+    {
+        $this->upload([$this->character(['guid' => 'Player-1-AAA'])]);
+        $nuevo = $this->character(['guid' => 'Player-1-AAA', 'capturedAt' => 2000, 'realm' => 'Forever', 'name' => 'Letual Earthshock']);
+        $publicId = $this->upload([$nuevo])->json('publicId');
+
+        $this->assertDatabaseCount('characters', 1);
+        $this->getJson("/api/a/{$publicId}")->assertJsonPath('characters.0.name', 'Letual Earthshock');
+        $this->getJson("/api/a/{$publicId}/Forever/Letual%20Earthshock")->assertOk();
+    }
+
     public function test_iconos(): void
     {
         $dir = sys_get_temp_dir().'/fa-icons-'.uniqid();

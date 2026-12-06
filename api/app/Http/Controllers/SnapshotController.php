@@ -71,11 +71,15 @@ class SnapshotController extends Controller
         unset($payload['key']);
         $capturedAt = (int) $payload['capturedAt'];
 
-        $character = Character::firstOrNew([
-            'owner_id' => $owner->id,
-            'realm' => $payload['realm'],
-            'name' => $payload['name'],
-        ]);
+        // El GUID identifica al personaje aunque cambie cómo se guarda su nombre
+        // (en Forever: nombre y apellido, sin reino).
+        $guid = Arr::get($payload, 'guid');
+        $character = ($guid ? Character::where('owner_id', $owner->id)->where('guid', $guid)->first() : null)
+            ?? Character::firstOrNew([
+                'owner_id' => $owner->id,
+                'realm' => $payload['realm'],
+                'name' => $payload['name'],
+            ]);
 
         // Una captura más antigua que la guardada no pisa los datos actuales.
         if ($character->exists && $character->last_captured_at >= $capturedAt) {
@@ -91,7 +95,9 @@ class SnapshotController extends Controller
         $changed = $character->fingerprint !== $fingerprint;
 
         $character->fill([
-            'guid' => Arr::get($payload, 'guid'),
+            'realm' => $payload['realm'],
+            'name' => $payload['name'],
+            'guid' => $guid,
             'level' => Arr::get($payload, 'level'),
             'class_file' => Arr::get($payload, 'class.file'),
             'class_name' => Arr::get($payload, 'class.name'),

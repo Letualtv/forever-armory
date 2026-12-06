@@ -414,18 +414,21 @@ local function GetTalentsCached()
 end
 local function MarkTalentsDirty() talentsDirty = true end
 
+-- En Forever los personajes tienen nombre y apellido (UnitFullName devuelve el
+-- apellido donde otras versiones devuelven el reino) y el reino puede venir vacío.
 local function CharKey()
-  local name = UnitName("player")
-  -- En Forever GetRealmName() puede venir vacío: probamos alternativas.
+  local first, second = call("UnitFullName", "player")
+  first = first or UnitName("player") or "?"
   local realm = call("GetRealmName")
   if not realm or realm == "" then realm = call("GetNormalizedRealmName") end
-  if not realm or realm == "" then realm = select(2, call("UnitFullName", "player")) end
-  if not realm or realm == "" then realm = "Desconocido" end
-  return realm .. "-" .. (name or "?"), name, realm
+  if not realm or realm == "" then realm = "Forever" end
+  local surname = (second and second ~= "" and second ~= realm and second ~= realm:gsub("%s", "")) and second or nil
+  local full = surname and (first .. " " .. surname) or first
+  return realm .. "-" .. full, full, realm, first, surname
 end
 
 local function Snapshot(reason)
-  local key, name, realm = CharKey()
+  local key, name, realm, firstName, surname = CharKey()
   local version, build, date, interface = call("GetBuildInfo")
   local className, classFile, classId = call("UnitClass", "player")
   local raceName, raceFile, raceId = call("UnitRace", "player")
@@ -438,6 +441,8 @@ local function Snapshot(reason)
     reason = reason,
     client = { version = version, build = build, date = date, interface = interface, locale = GetLocale() },
     name = name,
+    firstName = firstName,
+    surname = surname,
     realm = realm,
     guid = call("UnitGUID", "player"),
     level = call("UnitLevel", "player"),
@@ -460,6 +465,10 @@ local function Snapshot(reason)
     return ForeverArmoryDB.characters[key] or snap
   end
 
+  -- Si el mismo personaje estaba guardado con otra clave (versiones anteriores), se quita.
+  for k, other in pairs(ForeverArmoryDB.characters) do
+    if k ~= key and other.guid and other.guid == snap.guid then ForeverArmoryDB.characters[k] = nil end
+  end
   ForeverArmoryDB.characters[key] = snap
   ForeverArmoryDB.lastSaved = snap.capturedAt
   return snap
