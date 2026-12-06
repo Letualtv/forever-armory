@@ -28,11 +28,23 @@ $page = function (?Character $c, string $url) {
         $html = str_replace('<title>Forever Armory</title>', "<title>{$title} · Forever Armory</title>\n".$meta, $html);
     }
 
-    return response($html, 200, [
-        'Content-Type' => 'text/html; charset=utf-8',
-        'Cache-Control' => 'no-cache',
-        'X-Robots-Tag' => 'noindex',
-    ]);
+    $headers = ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-cache'];
+    if ($url !== url('/')) {
+        $headers['X-Robots-Tag'] = 'noindex';
+    } else {
+        $site = url('/');
+        $html = str_replace('<title>Forever Armory</title>', <<<HTML
+            <title>Forever Armory · Armería de WoW Forever en el móvil</title>
+            <meta property="og:type" content="website">
+            <meta property="og:title" content="Forever Armory">
+            <meta property="og:description" content="Tu personaje de World of Warcraft: Forever en el móvil: equipo, estadísticas, talentos y hermandad.">
+            <meta property="og:url" content="{$site}">
+            <meta property="og:image" content="{$site}/app/icons/og.png">
+            <meta name="twitter:card" content="summary_large_image">
+            HTML, $html);
+    }
+
+    return response($html, 200, $headers);
 };
 
 Route::get('/', fn () => $page(null, url('/')));
@@ -65,7 +77,10 @@ Route::get('/a/{publicId}/manifest.webmanifest', function (string $publicId) {
         'theme_color' => '#170e09',
         'lang' => 'es',
         'icons' => [
-            ['src' => '/app/icon.svg', 'sizes' => 'any', 'type' => 'image/svg+xml', 'purpose' => 'any maskable'],
+            ['src' => '/app/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => '/app/icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+            ['src' => '/app/icons/maskable-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ['src' => '/app/icons/maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
         ],
     ], 200, ['Content-Type' => 'application/manifest+json']);
 })->where('publicId', '[A-Za-z0-9]+');

@@ -99,36 +99,38 @@
   }
 
   // ---------- Vistas ----------
+  // Marco de retrato redondo con el nivel, como el marco de unidad del juego
+  const portrait = (cls, level) => `<span class="pframe"><span class="face"><img src="${classIcon(cls)}" alt="" onerror="this.remove()"></span>${level ? `<span class="lvl num" aria-hidden="true">${esc(level)}</span>` : ''}</span>`;
+
   function header(d, c) {
     const color = CLASS_COLORS[c.class?.file] || 'var(--parchment)';
     const many = state.list.length > 1 && !state.viewing;
-    return `<header class="head" style="--class:${color}">
+    const avg = avgItemLevel(d.gear);
+    return `<header class="hero frame" style="--class:${color}">
       <button class="who" data-open="chars" ${many ? 'aria-haspopup="dialog" aria-label="Cambiar de personaje"' : 'disabled'}>
-        <span class="portrait"><img src="${classIcon(c.class?.file)}" alt="" onerror="this.remove()"></span>
-        <span>
-          <span class="name" role="heading" aria-level="1" style="display:block">${esc(c.name)}</span>
-          <span class="sub" style="display:block">Nivel ${esc(c.level ?? '?')} · ${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></span>
+        ${portrait(c.class?.file, c.level)}
+        <span class="id">
+          <span class="name" role="heading" aria-level="1">${esc(c.name)}</span>
+          <span class="sub">Nivel ${esc(c.level ?? '?')} · ${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></span>
+          ${c.guild?.name ? `<span class="guildtag">&lt;${esc(c.guild.name)}&gt;${c.guild.rank ? ` · ${esc(c.guild.rank)}` : ''}</span>` : ''}
         </span>
         ${many ? '<span class="caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>' : ''}
       </button>
-      <div class="meta">
-        ${c.realm && c.realm !== 'Forever' ? `<span>${esc(c.realm)}</span>` : ''}
-        ${c.guild?.name ? `<span>&lt;${esc(c.guild.name)}&gt;</span>` : ''}
-        <span>Actualizado ${esc(ago(c.capturedAt))}</span>
-        <span class="head-actions">
-          <button class="iconbtn" data-open="search" aria-label="Buscar personajes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
-          <button class="iconbtn" data-share-char aria-label="Compartir el personaje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
-        </span>
-      </div>
-      ${state.viewing ? `<div class="viewing"><span>${state.viewing.type === 'public' ? 'Perfil público' : 'Ficha de un miembro de tu hermandad'}</span>${state.me ? `<button data-back>Volver a ${esc(state.me.name)}</button>` : '<button data-open="search">Buscar otro</button>'}</div>` : ''}
-    </header>`;
+      ${avg ? `<div class="ilvl-badge"><b class="num">${fmt(avg, 1)}</b><span>Nivel obj.</span></div>` : ''}
+    </header>
+    ${state.viewing ? `<div class="viewing"><span>${state.viewing.type === 'public' ? 'Perfil público' : 'Ficha de un miembro de tu hermandad'}</span>${state.me ? `<button data-back>Volver a ${esc(state.me.name)}</button>` : '<button data-open="search">Buscar otro</button>'}</div>` : ''}
+    <div class="toolbar">
+      <span class="grow">${c.realm && c.realm !== 'Forever' ? `${esc(c.realm)} · ` : ''}Actualizado ${esc(ago(c.capturedAt))}</span>
+      <button class="iconbtn" data-open="search" aria-label="Buscar personajes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+      <button class="iconbtn" data-share-char aria-label="Compartir el personaje como imagen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
+    </div>`;
   }
 
   function charsSheet() {
     openSheet(`<h2 class="sheet-title">Personajes</h2><ul class="chars">${state.list.map((p) => {
       const cur = p.realm === state.current.realm && p.name === state.current.name;
       return `<li><button class="char" data-char="${esc(p.realm)}/${esc(p.name)}" aria-current="${cur}" style="--class:${CLASS_COLORS[p.class?.file] || 'var(--parchment)'}">
-        <span class="portrait"><img src="${classIcon(p.class?.file)}" alt="" onerror="this.remove()"></span>
+        ${portrait(p.class?.file, p.level)}
         <span><b>${esc(p.name)}</b><span>Nivel ${esc(p.level ?? '?')} · ${esc(p.class?.name || '')}</span></span>
       </button></li>`;
     }).join('')}</ul>`);
@@ -151,15 +153,13 @@
 
   function gearPanel(d, c) {
     const gear = d.gear || {};
-    const avg = avgItemLevel(gear);
     const side = (slots, cls) => `<div class="side ${cls}">${slots.map((s) => gearItem(gear, s)).join('')}</div>`;
     return `<section class="panel ${state.tab === 'gear' ? 'on' : ''}" data-panel="gear" role="tabpanel">
       <div class="frame">
-        <dl class="summary">
-          <div class="ilvl"><b class="num">${fmt(avg, 1)}</b><span>Nivel obj.</span></div>
-          <div class="row2"><dt>Vida</dt><dd class="num">${fmt(d.stats?.health)}</dd></div>
-          <div class="row2"><dt>${esc(POWER[d.stats?.powerType] || 'Poder')}</dt><dd class="num">${fmt(d.stats?.power)}</dd></div>
-          <div class="row2"><dt>Oro</dt><dd>${money(d.money)}</dd></div>
+        <dl class="vitals">
+          <div style="--v:#3ee03e"><dt>Vida</dt><dd class="num">${fmt(d.stats?.health)}</dd></div>
+          <div style="--v:${POWER_COLOR[d.stats?.powerType] || '#fff'}"><dt>${esc(POWER[d.stats?.powerType] || 'Poder')}</dt><dd class="num">${fmt(d.stats?.power)}</dd></div>
+          <div><dt>Oro</dt><dd>${money(d.money)}</dd></div>
         </dl>
       </div>
       <div class="frame">
@@ -369,7 +369,7 @@
   }
 
   let searchTimer = null;
-  function bindSearch(root) {
+  function bindSearch(root, focus = true) {
     const input = $('.search-input', root);
     const out = $('.search-results', root);
     if (!input) return;
@@ -385,7 +385,7 @@
         } catch { out.innerHTML = '<p class="hint" style="text-align:center">No se ha podido buscar. Inténtalo de nuevo.</p>'; }
       }, 300);
     });
-    setTimeout(() => input.focus(), 250);
+    if (focus) setTimeout(() => input.focus(), 250);
   }
 
   function searchSheet() {
@@ -395,12 +395,20 @@
     bindSearch(sheet);
   }
 
+  const REPO = 'https://github.com/Letualtv/forever-armory';
+  const footer = () => `<footer class="foot">
+      Forever Armory es un proyecto de fans, gratuito y de código abierto.<br>
+      No está afiliado ni respaldado por Blizzard Entertainment. World of Warcraft y sus iconos son marcas y propiedad de Blizzard.<br>
+      <a href="${REPO}" target="_blank" rel="noopener">Código en GitHub</a>
+    </footer>`;
+
   function home() {
     $('#tabs').hidden = true;
     app.innerHTML = `<header class="home">
-        <img src="/app/icon.svg" alt="" width="72" height="72">
+        <img class="mark" src="/app/icons/mark.svg" alt="" width="88" height="108">
         <h1 class="name">Forever Armory</h1>
-        <p class="sub">Equipo, estadísticas, talentos y hermandad de World of Warcraft: Forever, en el móvil.</p>
+        <p class="sub">Tu personaje de World of Warcraft: Forever en el móvil: equipo, estadísticas, talentos, profesiones y hermandad.</p>
+        <div class="actions"><a class="btn" href="${REPO}/releases/latest" target="_blank" rel="noopener">Descargar el addon</a></div>
       </header>
       <div class="frame">
         <h2 class="title">Buscar personajes</h2>
@@ -408,10 +416,15 @@
         <div class="search-results"></div>
       </div>
       <div class="frame">
-        <h2 class="title">Tu armería</h2>
-        <p class="muted" style="margin:0">Instala el addon Forever Armory, abre el uploader y escribe /farm sync en el juego. Te dará tu enlace privado y un QR para el móvil.</p>
-      </div>`;
-    bindSearch(app);
+        <h2 class="title">Cómo empezar</h2>
+        <ol class="steps">
+          <li><div><b>Instala el addon</b><span>Copia la carpeta ForeverArmory en Interface/AddOns del cliente de Forever.</span></div></li>
+          <li><div><b>Abre el uploader</b><span>Sube tus datos al cerrar sesión o al hacer <code>/reload</code>. No hace falta crear cuenta.</span></div></li>
+          <li><div><b>Escribe <code>/farm sync</code></b><span>Te da tu enlace privado y un QR para abrirlo en el móvil. Con <code>/farm publico</code> apareces en el buscador.</span></div></li>
+        </ol>
+      </div>
+      ${footer()}`;
+    bindSearch(app, false);
   }
 
   async function loadPublic(id) {
@@ -446,6 +459,46 @@
     if (img) ctx.drawImage(img, x, y, size, size);
     ctx.strokeStyle = '#000'; ctx.lineWidth = 4; ctx.strokeRect(x - 1, y - 1, size + 2, size + 2);
     ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
+  }
+
+  // Marco de retrato redondo dorado con el nivel (como en la app)
+  function portraitAt(ctx, img, cx, cy, r, level, glow) {
+    ctx.save();
+    ctx.shadowColor = glow; ctx.shadowBlur = 40;
+    const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    g.addColorStop(0, '#fff3b8'); g.addColorStop(0.3, '#ffd100'); g.addColorStop(0.7, '#a8730f'); g.addColorStop(1, '#5c3d08');
+    ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, r - 7, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, r - 10, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#0a0705'; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    if (img) { const s2 = (r - 10) * 2 * 1.18; ctx.drawImage(img, cx - s2 / 2, cy - s2 / 2, s2, s2); }
+    ctx.restore();
+    if (level) {
+      const bx = cx - r * 0.72; const by = cy + r * 0.72; const br = r * 0.3;
+      ctx.beginPath(); ctx.arc(bx, by, br + 3, 0, Math.PI * 2); ctx.fillStyle = '#000'; ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fillStyle = '#c9a227'; ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, br - 4, 0, Math.PI * 2); ctx.fillStyle = '#1e130a'; ctx.fill();
+      ctx.fillStyle = '#ffd100'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.round(br * 0.95)}px "Open Sans"`; ctx.fillText(String(level), bx, by + 1);
+      ctx.textBaseline = 'alphabetic';
+    }
+  }
+
+  // Pie con la marca: escudo + nombre + web
+  async function brandAt(ctx, x, y, h, align = 'left') {
+    const mark = await loadImg('/app/icons/mark.svg');
+    const mw = h * (340 / 416);
+    ctx.font = `700 ${Math.round(h * 0.42)}px Cinzel`;
+    const t1 = 'Forever Armory';
+    const tw = ctx.measureText(t1).width;
+    const x0 = align === 'right' ? x - mw - 14 - tw : x;
+    if (mark) ctx.drawImage(mark, x0, y, mw, h);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffd100';
+    ctx.fillText(t1, x0 + mw + 14, y + h * 0.5);
+    ctx.font = `400 ${Math.round(h * 0.3)}px "Open Sans"`; ctx.fillStyle = '#8a7a5f';
+    ctx.fillText('armory.bahiga.es', x0 + mw + 14, y + h * 0.9);
   }
 
   function fitText(ctx, text, max) {
@@ -491,7 +544,7 @@
     const i = state.data?.gear?.[slot];
     if (!i) return;
     await document.fonts.ready;
-    const W = 900; const pad = 36; const iconS = 96; const textX = pad + iconS + 28; const maxW = W - textX - pad;
+    const W = 1080; const pad = 44; const iconS = 112; const textX = pad + iconS + 28; const maxW = W - textX - pad;
     const probe = document.createElement('canvas').getContext('2d');
     const lines = arr(i.tooltip).length ? arr(i.tooltip) : [{ l: i.name }];
     const rows = [];
@@ -501,24 +554,24 @@
       const avail = right ? maxW - probe.measureText(right).width - 24 : maxW;
       wrap(probe, plain(l.l), avail).forEach((t, k) => rows.push({ t, r: k === 0 ? right : '', c: idx === 0 ? QCOL[i.quality ?? 1] : hex(l.lc, '#ffffff'), rc: hex(l.rc, '#ffffff'), big: idx === 0 }));
     });
-    const H = Math.max(pad * 2 + iconS, pad + rows.reduce((h, r) => h + (r.big ? 50 : 40), 0) + pad) + 56;
+    const H = Math.max(pad * 2 + iconS, pad + rows.reduce((h, r) => h + (r.big ? 50 : 40), 0) + pad) + 110;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d');
     ctx.fillStyle = '#170e09'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(8,10,32,0.97)'; ctx.fillRect(8, 8, W - 16, H - 64);
-    ctx.strokeStyle = '#8f8f8f'; ctx.lineWidth = 3; ctx.strokeRect(9, 9, W - 18, H - 66);
+    ctx.fillStyle = 'rgba(8,10,32,0.97)'; ctx.fillRect(16, 16, W - 32, H - 126);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 6; ctx.strokeRect(13, 13, W - 26, H - 120);
+    ctx.strokeStyle = '#8f8f8f'; ctx.lineWidth = 3; ctx.strokeRect(17, 17, W - 34, H - 128);
     iconAt(ctx, await loadImg(icon(i.info?.icon)), pad, pad, iconS, QCOL[i.quality ?? 1]);
-    let y = pad + 38;
+    let y = pad + 42;
     for (const r of rows) {
       ctx.font = r.big ? '700 38px "Open Sans"' : '400 30px "Open Sans"';
       ctx.fillStyle = r.c; ctx.textAlign = 'left'; ctx.fillText(r.t, textX, y);
       if (r.r) { ctx.fillStyle = r.rc; ctx.textAlign = 'right'; ctx.fillText(r.r, W - pad, y); }
       y += r.big ? 50 : 40;
     }
-    ctx.textAlign = 'left'; ctx.font = '700 24px Cinzel'; ctx.fillStyle = '#ffd100';
-    ctx.fillText(state.current?.name || '', 20, H - 22);
-    ctx.textAlign = 'right'; ctx.font = '400 22px "Open Sans"'; ctx.fillStyle = '#8a7a5f';
-    ctx.fillText('Forever Armory · armory.bahiga.es', W - 20, H - 22);
+    ctx.textAlign = 'left'; ctx.font = '700 32px Cinzel'; ctx.fillStyle = '#ffd100';
+    ctx.fillText(state.current?.name || '', 24, H - 42);
+    await brandAt(ctx, W - 24, H - 90, 72, 'right');
     await shareCanvas(cv, `${(i.name || 'objeto').replace(/[^\p{L}\p{N}]+/gu, '-')}.png`, i.name);
   }
 
@@ -535,7 +588,7 @@
 
     // Cabecera
     const cls = CLASS_COLORS[c.class?.file] || '#ebdec2';
-    iconAt(ctx, await loadImg(classIcon(c.class?.file)), pad, pad, 120, '#a88b4a');
+    portraitAt(ctx, await loadImg(classIcon(c.class?.file)), pad + 62, pad + 70, 66, c.level, cls);
     ctx.textAlign = 'left'; ctx.fillStyle = '#ffd100'; ctx.font = '700 64px Cinzel';
     ctx.fillText(fitText(ctx, c.name, W - pad * 2 - 150 - 220), pad + 150, pad + 62);
     ctx.font = '400 32px "Open Sans"'; ctx.fillStyle = '#b8a888';
@@ -585,10 +638,9 @@
       const names = BRANCHES[c.class?.file] || [];
       talents = branches.map((b, k) => `${b.reduce((s2, n) => s2 + ((tr.nodes || {})[n.id]?.rank || 0), 0)} ${branches.length === names.length ? names[k] : ''}`.trim()).join('  ·  ');
     }
-    ctx.textAlign = 'left'; ctx.font = '600 30px "Open Sans"'; ctx.fillStyle = '#ffd100';
-    if (talents) ctx.fillText(`Talentos: ${talents}`, pad, H - 70);
-    ctx.font = '400 24px "Open Sans"'; ctx.fillStyle = '#8a7a5f';
-    ctx.fillText('Forever Armory · armory.bahiga.es', pad, H - 30);
+    ctx.textAlign = 'left'; ctx.font = '600 28px "Open Sans"'; ctx.fillStyle = '#ffd100';
+    if (talents) ctx.fillText(fitText(ctx, `Talentos: ${talents}`, W - pad * 2), pad, 1196);
+    await brandAt(ctx, W - pad, H - 110, 76, 'right');
     await shareCanvas(cv, `${c.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.png`, c.name);
   }
 
@@ -655,7 +707,7 @@
     const c = state.current;
     const showGuild = !!state.me && state.viewing?.type !== 'public';
     if (!showGuild && state.tab === 'guild') state.tab = 'gear';
-    app.innerHTML = header(d, c) + gearPanel(d, c) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + (showGuild ? guildPanel() : '');
+    app.innerHTML = header(d, c) + gearPanel(d, c) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + (showGuild ? guildPanel() : '') + footer();
     $('#tabs').hidden = false;
     $('[data-tab="guild"]').hidden = !showGuild;
     $('#tabs').style.gridTemplateColumns = `repeat(${showGuild ? 5 : 4}, 1fr)`;
