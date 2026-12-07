@@ -5,3 +5,5 @@ uploader/config.json
 .DS_Store
 api/vendor/
 api/.env
+legacy/uploader/dist/
+legacy/uploader/node_modules/
