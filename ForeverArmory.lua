@@ -448,7 +448,10 @@ local function MakeWindow()
   local portrait = win:CreateTexture(nil, "ARTWORK")
   portrait:SetSize(44, 44); portrait:SetPoint("TOPLEFT", 12, -12)
   local ring = win:CreateTexture(nil, "OVERLAY")
-  ring:SetSize(74, 74); ring:SetPoint("TOPLEFT", portrait, "TOPLEFT", -6, 6)
+  -- El aro del minimapa ocupa solo una parte de su textura: se escala con las mismas
+  -- proporciones que en el botón del minimapa (icono de 20 px dentro de un borde de 53 px)
+  local k = 44 / 20
+  ring:SetSize(53 * k, 53 * k); ring:SetPoint("TOPLEFT", portrait, "TOPLEFT", -6 * k, 6 * k)
   ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
   local name = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   name:SetPoint("TOPLEFT", portrait, "TOPRIGHT", 10, -4); name:SetJustifyH("LEFT"); name:SetWidth(140); name:SetWordWrap(false)
