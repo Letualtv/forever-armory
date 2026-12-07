@@ -15,7 +15,7 @@
 ## AddonCompartmentFunc: ForeverArmory_OnAddonCompartmentClick
 ## X-License: MIT
 ## X-Website: https://armory.bahiga.es
-# ## X-Curse-Project-ID: 000000
+## X-Curse-Project-ID: 1859153
 # ## X-Wago-ID: xxxxxxxx
 
 Locales.lua
