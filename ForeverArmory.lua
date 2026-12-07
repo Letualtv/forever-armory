@@ -83,17 +83,34 @@ end
 
 -- ---------- Menú de clic derecho en jugadores ----------
 if Menu and Menu.ModifyMenu then
-  local tags = { "MENU_UNIT_PLAYER", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER", "MENU_UNIT_TARGET",
-    "MENU_UNIT_FOCUS", "MENU_UNIT_SELF", "MENU_UNIT_FRIEND", "MENU_UNIT_GUILD", "MENU_UNIT_COMMUNITIES_GUILD_MEMBER",
-    "MENU_UNIT_ENEMY_PLAYER", "MENU_UNIT_CHAT_ROSTER" }
+  -- Los nombres de menú que no existan en este cliente simplemente no se usan
+  local tags = { "MENU_UNIT_PLAYER", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER", "MENU_UNIT_RAID", "MENU_UNIT_TARGET",
+    "MENU_UNIT_FOCUS", "MENU_UNIT_SELF", "MENU_UNIT_FRIEND", "MENU_UNIT_FRIEND_OFFLINE", "MENU_UNIT_GUILD",
+    "MENU_UNIT_GUILD_OFFLINE", "MENU_UNIT_COMMUNITIES_GUILD_MEMBER", "MENU_UNIT_COMMUNITIES_WOW_MEMBER",
+    "MENU_UNIT_COMMUNITIES_MEMBER", "MENU_UNIT_ENEMY_PLAYER", "MENU_UNIT_CHAT_ROSTER", "MENU_UNIT_RECENT_ALLY",
+    "MENU_UNIT_RECENT_ALLIES", "MENU_UNIT_PVP_SCOREBOARD", "MENU_UNIT_WORLD_STATE_SCORE", "MENU_UNIT_ARENAENEMY",
+    "MENU_UNIT_BN_FRIEND", "MENU_LFG_FRAME_SEARCH_ENTRY", "MENU_LFG_FRAME_MEMBER_APPLY" }
+  -- Nombre del personaje según el menú (unidad, nombre, amigo de Battle.net, grupo del buscador...)
+  local function NameFromContext(ctx)
+    if not ctx then return nil end
+    if ctx.unit then local slug = SlugForUnit(ctx.unit); if slug then return slug end end
+    local slug = SlugForName(ctx.name) or SlugForName(ctx.chatTarget)
+    if slug then return slug end
+    if ctx.bnetIDAccount and C_BattleNet and C_BattleNet.GetAccountInfoByID then
+      local info = C_BattleNet.GetAccountInfoByID(ctx.bnetIDAccount)
+      local g = info and info.gameAccountInfo
+      if g and g.characterName then return SlugForName(g.characterName .. (g.realmName and (" " .. g.realmName) or "")) end
+    end
+    return nil
+  end
   for _, tag in ipairs(tags) do
     Menu.ModifyMenu(tag, function(_, root, ctx)
-      local slug = (ctx and ctx.unit and SlugForUnit(ctx.unit)) or (ctx and SlugForName(ctx.name))
+      local slug = NameFromContext(ctx)
       if not slug then return end
       root:CreateDivider()
       root:CreateTitle("Forever Armory")
       root:CreateButton("Copiar enlace de la ficha", function()
-        ShowLink((ctx.name or "Ficha") .. " en Forever Armory", UrlFor(slug))
+        ShowLink(((ctx and ctx.name and not secret(ctx.name)) and ctx.name or "Ficha") .. " en Forever Armory", UrlFor(slug))
       end)
     end)
   end
@@ -154,6 +171,106 @@ else
   GameTooltip:HookScript("OnTooltipSetUnit", OnTooltipUnit)
 end
 
+-- ---------- Ventana: tu ficha, hermandad, objetivo y grupo ----------
+local win
+local function MakeWindow()
+  win = CreateFrame("Frame", "ForeverArmoryFrame", UIParent, "BackdropTemplate")
+  win:SetSize(300, 360)
+  win:SetPoint("CENTER")
+  win:SetFrameStrata("DIALOG")
+  win:SetMovable(true); win:EnableMouse(true); win:RegisterForDrag("LeftButton")
+  win:SetScript("OnDragStart", win.StartMoving)
+  win:SetScript("OnDragStop", win.StopMovingOrSizing)
+  win:SetClampedToScreen(true)
+  win:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+  win:SetBackdropColor(0.08, 0.066, 0.05, 0.97)
+  win:SetBackdropBorderColor(0.77, 0.68, 0.5, 0.45)
+  tinsert(UISpecialFrames, "ForeverArmoryFrame")
+
+  local logo = win:CreateTexture(nil, "ARTWORK")
+  logo:SetSize(28, 28); logo:SetPoint("TOPLEFT", 12, -10)
+  logo:SetTexture("Interface\\AddOns\\ForeverArmory\\media\\icon")
+  local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  title:SetPoint("LEFT", logo, "RIGHT", 8, 0); title:SetText("Forever Armory"); title:SetTextColor(0.89, 0.81, 0.64)
+  local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", 2, 2)
+
+  -- Enlace seleccionado para copiar
+  local hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  hint:SetPoint("BOTTOMLEFT", 14, 40); hint:SetText("Ctrl+C para copiar el enlace")
+  local box = CreateFrame("EditBox", nil, win, "InputBoxTemplate")
+  box:SetSize(268, 22); box:SetPoint("BOTTOMLEFT", 18, 14); box:SetAutoFocus(false)
+  box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); win:Hide() end)
+  box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+  win.box = box
+
+  local function Select(label, url)
+    if not url then return Print("No se ha podido saber el nombre y apellido de " .. label .. ".") end
+    win.selected:SetText(label)
+    box:SetText(url); box:SetFocus(); box:HighlightText()
+  end
+  win.selected = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  win.selected:SetPoint("BOTTOMLEFT", hint, "TOPLEFT", 0, 4)
+
+  local y = -50
+  local function Row(text, fn)
+    local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+    b:SetSize(272, 24); b:SetPoint("TOP", 0, y); b:SetText(text)
+    b:SetScript("OnClick", fn)
+    y = y - 28
+    return b
+  end
+  Row("Mi ficha", function() Select("Tu ficha", UrlFor(SlugForUnit("player"))) end)
+  Row("Mi hermandad", function()
+    if not IsInGuild() then return Print("No estás en ninguna hermandad.") end
+    Select("Tu hermandad", UrlFor(SlugForUnit("player"), "#hermandad"))
+  end)
+  Row("Mi objetivo", function()
+    if not UnitIsPlayer("target") then return Print("Selecciona a un jugador.") end
+    Select(UnitName("target") or "Objetivo", UrlFor(SlugForUnit("target")))
+  end)
+
+  -- Grupo o banda actual
+  local groupTitle = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  groupTitle:SetPoint("TOPLEFT", 14, y - 6); groupTitle:SetText("GRUPO"); groupTitle:SetTextColor(0.77, 0.68, 0.5)
+  win.groupY = y - 22
+  win.groupButtons = {}
+  function win:RefreshGroup()
+    for _, b in ipairs(self.groupButtons) do b:Hide() end
+    local units = {}
+    if IsInRaid() then for i = 1, GetNumGroupMembers() do units[#units + 1] = "raid" .. i end
+    else for i = 1, GetNumSubgroupMembers() do units[#units + 1] = "party" .. i end end
+    local shown = 0
+    for _, unit in ipairs(units) do
+      if shown >= 5 then break end
+      if UnitExists(unit) and not UnitIsUnit(unit, "player") then
+        shown = shown + 1
+        local b = self.groupButtons[shown]
+        if not b then
+          b = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
+          b:SetSize(272, 22)
+          self.groupButtons[shown] = b
+        end
+        local name = UnitName(unit)
+        local _, cls = UnitClass(unit)
+        local c = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
+        b:SetPoint("TOP", 0, self.groupY - (shown - 1) * 25)
+        b:SetText(c and ("|c" .. c.colorStr .. (name or "?") .. "|r") or (name or "?"))
+        b:SetScript("OnClick", function() Select(name or "Jugador", UrlFor(SlugForUnit(unit))) end)
+        b:Show()
+      end
+    end
+    groupTitle:SetText(shown > 0 and "GRUPO" or "GRUPO · no estás en grupo")
+  end
+  win:SetScript("OnShow", function(self) self:RefreshGroup() end)
+  win:Hide()
+end
+
+local function ToggleWindow()
+  if not win then MakeWindow() end
+  win:SetShown(not win:IsShown())
+end
+
 -- ---------- Botón del minimapa ----------
 local db
 local button = CreateFrame("Button", "ForeverArmoryMinimapButton", Minimap)
@@ -198,13 +315,13 @@ end
 button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", OnDragUpdate) end)
 button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
 button:SetScript("OnClick", function(_, mouse)
-  if mouse == "RightButton" then ShowGuildLink() else ShowMyLink() end
+  if mouse == "RightButton" then ShowMyLink() else ToggleWindow() end
 end)
 button:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
   GameTooltip:AddLine("Forever Armory", 0.89, 0.81, 0.64)
-  GameTooltip:AddLine("Clic: enlace de tu ficha", 1, 1, 1)
-  GameTooltip:AddLine("Clic derecho: enlace de tu hermandad", 1, 1, 1)
+  GameTooltip:AddLine("Clic: abrir la ventana", 1, 1, 1)
+  GameTooltip:AddLine("Clic derecho: enlace de tu ficha", 1, 1, 1)
   GameTooltip:AddLine("Arrastra para moverlo · /farm ocultar", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end)
@@ -212,13 +329,14 @@ button:SetScript("OnLeave", GameTooltip_Hide)
 
 -- Menú de addons (botón de la brújula en clientes modernos)
 function ForeverArmory_OnAddonCompartmentClick(_, mouse)
-  if mouse == "RightButton" then ShowGuildLink() else ShowMyLink() end
+  if mouse == "RightButton" then ShowMyLink() else ToggleWindow() end
 end
 
 -- ---------- Eventos ----------
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("INSPECT_READY")
+f:RegisterEvent("GROUP_ROSTER_UPDATE")
 f:SetScript("OnEvent", function(_, event, arg)
   if event == "ADDON_LOADED" and arg == ADDON then
     ForeverArmoryDB = ForeverArmoryDB or {}
@@ -227,6 +345,8 @@ f:SetScript("OnEvent", function(_, event, arg)
     db.characters, db.trees, db.guilds, db.public, db.private, db.noticed = nil, nil, nil, nil, nil, nil
     db.minimap = db.minimap or {}
     PlaceButton()
+  elseif event == "GROUP_ROSTER_UPDATE" then
+    if win and win:IsShown() then win:RefreshGroup() end
   elseif event == "INSPECT_READY" and arg and arg == pendingGUID then
     pendingGUID = nil
     local unit = (UnitGUID("mouseover") == arg and "mouseover") or (UnitGUID("target") == arg and "target") or nil
@@ -249,7 +369,11 @@ SLASH_FOREVERARMORY1 = "/farm"
 SLASH_FOREVERARMORY2 = "/foreverarmory"
 SlashCmdList["FOREVERARMORY"] = function(msg)
   local cmd = (msg or ""):lower():match("^(%S*)")
-  if cmd == "hermandad" then
+  if cmd == "" then
+    ToggleWindow()
+  elseif cmd == "ficha" then
+    ShowMyLink()
+  elseif cmd == "hermandad" then
     ShowGuildLink()
   elseif cmd == "objetivo" then
     local slug = SlugForUnit("target")
@@ -259,8 +383,10 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     PlaceButton()
     Print(db.minimap.hide and "Botón del minimapa oculto. /farm mostrar para volver a verlo." or "Botón del minimapa visible.")
   elseif cmd == "ayuda" or cmd == "help" then
-    Print("/farm: tu ficha · /farm hermandad · /farm objetivo · /farm ocultar | mostrar")
+    Print("/farm: ventana · /farm ficha · /farm hermandad · /farm objetivo · /farm Nombre Apellido · /farm ocultar | mostrar")
   else
-    ShowMyLink()
+    -- /farm Nombre Apellido: enlace de cualquier personaje
+    local full = (msg or ""):match("^%s*(.-)%s*$")
+    ShowLink(full .. " en Forever Armory", UrlFor(SlugForName(full)))
   end
 end

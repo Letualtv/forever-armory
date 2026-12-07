@@ -6,15 +6,17 @@ La web lee los personajes de la armería oficial de Blizzard (API de Battle.net)
 
 ## Addon
 
-- Botón en el minimapa: clic para el enlace de tu ficha, clic derecho para el de tu hermandad. Se arrastra para moverlo.
-- Clic derecho en cualquier jugador: «Copiar enlace de la ficha».
+- Botón en el minimapa: clic para abrir la ventana con tu ficha, tu hermandad, tu objetivo y tu grupo; clic derecho para el enlace de tu ficha. Se arrastra para moverlo.
+- Clic derecho en cualquier jugador (objetivo, grupo, banda, amigos, hermandad, comunidades, aliados recientes, buscador de grupo): «Copiar enlace de la ficha».
 - Nivel de objeto en el tooltip de otros jugadores (por inspección, solo fuera de combate).
 
 Instalación manual: copia la carpeta `ForeverArmory` (con `ForeverArmory.toc`, `ForeverArmory.lua` y `media/`) en `World of Warcraft/_forever_/Interface/AddOns/`.
 
 | Comando | Qué hace |
 |---|---|
-| `/farm` | Enlace de tu ficha |
+| `/farm` | Abre la ventana (tu ficha, hermandad, objetivo y grupo) |
+| `/farm ficha` | Enlace de tu ficha |
+| `/farm Nombre Apellido` | Enlace de cualquier personaje |
 | `/farm hermandad` | Enlace de tu hermandad |
 | `/farm objetivo` | Enlace de tu objetivo |
 | `/farm ocultar` / `/farm mostrar` | Oculta o muestra el botón del minimapa |
