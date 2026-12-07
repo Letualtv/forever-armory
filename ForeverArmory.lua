@@ -173,6 +173,43 @@ local function PlayerSpecID()
   end
 end
 
+-- Rama con más puntos según el árbol de talentos (WoW Forever)
+local nodeSpec
+local function TalentSpec(isInspect)
+  if not (C_Traits and C_Traits.GetConfigInfo and ForeverArmoryTalents) then return end
+  if not nodeSpec then
+    nodeSpec = {}
+    for _, specs in pairs(ForeverArmoryTalents) do
+      for _, sp in ipairs(specs) do
+        for _, id in ipairs(sp[2]) do nodeSpec[id] = sp[1] end
+      end
+    end
+  end
+  local cfgID
+  if isInspect then
+    cfgID = Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID or -1
+  else
+    cfgID = C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_ClassTalents.GetActiveConfigID()
+  end
+  if not cfgID then return end
+  local ok, cfg = pcall(C_Traits.GetConfigInfo, cfgID)
+  if not ok or not cfg or not cfg.treeIDs then return end
+  local pts = {}
+  for _, treeID in ipairs(cfg.treeIDs) do
+    for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID) or {}) do
+      local spec = nodeSpec[nodeID]
+      if spec then
+        local okN, n = pcall(C_Traits.GetNodeInfo, cfgID, nodeID)
+        local r = okN and n and clean(n.ranksPurchased) or 0
+        if r > 0 then pts[spec] = (pts[spec] or 0) + r end
+      end
+    end
+  end
+  local best, bestPts = nil, 0
+  for spec, p in pairs(pts) do if p > bestPts then best, bestPts = spec, p end end
+  return best
+end
+
 local function SpecName(unit)
   local className = clean((UnitClass(unit)))
   local function ok(name)
@@ -191,7 +228,10 @@ local function SpecName(unit)
     local name = ok(select(2, GetSpecByID(id)))
     if name then return name end
   end
-  -- 2) Talentos clásicos: la rama con más puntos
+  -- 2) WoW Forever: rama con más puntos en el árbol de talentos
+  local fromTree = ok(TalentSpec(not isPlayer))
+  if fromTree then return fromTree end
+  -- 3) Talentos clásicos: la rama con más puntos
   if GetNumTalentTabs and GetTalentTabInfo then
     local inspect = not isPlayer
     local best, bestPts = nil, 0
@@ -903,33 +943,8 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
   elseif cmd == "hermandad" then
     ShowGuildLink()
   elseif cmd == "spec" then
-    -- Diagnóstico del sistema de talentos de este cliente
-    if not (C_ClassTalents and C_Traits) then return Print("Sin C_ClassTalents/C_Traits.") end
-    local cfgID = C_ClassTalents.GetActiveConfigID and C_ClassTalents.GetActiveConfigID()
-    local cfg = cfgID and C_Traits.GetConfigInfo(cfgID)
-    Print(string.format("config %s, árboles %s", tostring(cfgID), cfg and cfg.treeIDs and table.concat(cfg.treeIDs, ",") or "-"))
-    if not cfg or not cfg.treeIDs then return end
-    local bySub, total = {}, 0
-    for _, treeID in ipairs(cfg.treeIDs) do
-      for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID) or {}) do
-        local n = C_Traits.GetNodeInfo(cfgID, nodeID)
-        if n and (n.ranksPurchased or 0) > 0 then
-          total = total + n.ranksPurchased
-          local key = tostring(n.subTreeID or "-") .. "/" .. tostring(n.posX and math.floor(n.posX / 3000) or "?")
-          bySub[key] = (bySub[key] or 0) + n.ranksPurchased
-        end
-      end
-    end
-    local parts = {}
-    for k, v in pairs(bySub) do parts[#parts + 1] = k .. "=" .. v end
-    Print("puntos " .. total .. " · subárbol/columna: " .. table.concat(parts, "  "))
-    if C_Traits.GetSubTreeInfo then
-      for k in pairs(bySub) do
-        local sub = tonumber(k:match("^(%d+)/"))
-        local info = sub and C_Traits.GetSubTreeInfo(cfgID, sub)
-        if info then Print("subárbol " .. sub .. ": " .. tostring(info.name)) end
-      end
-    end
+    local unit = UnitIsPlayer("target") and "target" or "player"
+    Print((NameOf(unit) or "?") .. ": " .. tostring(SpecName(unit) or "sin especialización detectada"))
   elseif cmd == "grupo" then
     PostGroupLinks()
   elseif cmd == "libres" then

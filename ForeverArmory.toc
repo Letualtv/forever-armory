@@ -12,4 +12,5 @@
 # ## X-Curse-Project-ID: 000000
 # ## X-Wago-ID: xxxxxxxx
 
+TalentMap.lua
 ForeverArmory.lua
