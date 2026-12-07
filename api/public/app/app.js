@@ -5,6 +5,9 @@
 
   const publicId = (location.pathname.match(/^\/a\/([A-Za-z0-9]+)/) || [])[1];
   const publicCharId = (location.pathname.match(/^\/p\/(\d+)/) || [])[1];
+  // Ficha automática de Battle.net: /c/eu/letual-earthshock
+  const bnetPath = location.pathname.match(/^\/c\/([a-z]{2})\/([^/]+)/i);
+  const bnetUrl = (region, slug) => `/c/${region}/${slug}`;
   const $ = (sel, el = document) => el.querySelector(sel);
   const app = $('#app');
 
@@ -55,7 +58,8 @@
   }
 
   // ?v=3: evita redirecciones a la CDN que el navegador pudiera tener en caché
-  const icon = (id) => (id ? `/api/icons/${encodeURIComponent(id)}.png?v=3` : '');
+  const icon = (id) => (!id ? '' : /^\d+$/.test(String(id)) ? `/api/icons/${encodeURIComponent(id)}.png?v=3` : `/api/icons/name/${encodeURIComponent(String(id).toLowerCase())}.jpg`);
+  const media = (u) => (u ? `/api/media?u=${encodeURIComponent(u)}` : '');
   // Iconos originales de WoW por nombre (misma CDN que usa el servidor para los objetos)
   // Servidos por el propio servidor (los descarga y guarda la primera vez)
   const wowIcon = (name) => `/api/icons/name/${name}.jpg`;
@@ -105,7 +109,7 @@
 
   // ---------- Vistas ----------
   // Marco de retrato redondo con el nivel, como el marco de unidad del juego
-  const portrait = (cls, level) => `<span class="pframe"><span class="face"><img src="${classIcon(cls)}" alt="" onerror="this.remove()"></span>${level ? `<span class="lvl num" aria-hidden="true">${esc(level)}</span>` : ''}</span>`;
+  const portrait = (cls, level, avatar) => `<span class="pframe"><span class="face"><img src="${avatar ? media(avatar) : classIcon(cls)}" alt="" onerror="this.src='${classIcon(cls)}';this.onerror=null"></span>${level ? `<span class="lvl num" aria-hidden="true">${esc(level)}</span>` : ''}</span>`;
 
   function header(d, c) {
     const color = CLASS_COLORS[c.class?.file] || 'var(--parchment)';
@@ -118,7 +122,7 @@
     </div>
     <header class="hero" style="--class:${color}">
       <button class="who" data-open="chars" ${many ? 'aria-haspopup="dialog" aria-label="Cambiar de personaje"' : 'disabled'}>
-        ${portrait(c.class?.file, c.level)}
+        ${portrait(c.class?.file, c.level, c.media?.avatar)}
         <span class="id">
           <span class="name" role="heading" aria-level="1">${esc(c.name)}${many ? ' <span class="caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>' : ''}</span>
           <span class="sub">${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></span>
@@ -128,9 +132,11 @@
         ${avg ? `<span class="chip">Nivel de objeto <b class="num">${fmt(avg, 1)}</b></span>` : ''}
         ${c.guild?.name ? `<span class="chip">&lt;${esc(c.guild.name)}&gt;</span>` : ''}
       </div>
-      <span class="updated">${c.realm && c.realm !== 'Forever' ? `${esc(c.realm)} · ` : ''}Actualizado ${esc(ago(c.capturedAt))}</span>
+      <span class="updated">${c.source === 'bnet'
+        ? `${d.lastLogin ? `Última conexión ${esc(ago(d.lastLogin))} · ` : ''}${esc(String(c.region || '').toUpperCase())}${d.ruleset ? ` · ${esc(d.ruleset)}` : ''}`
+        : `${c.realm && c.realm !== 'Forever' ? `${esc(c.realm)} · ` : ''}Actualizado ${esc(ago(c.capturedAt))}`}</span>
     </header>
-    ${state.viewing ? `<div class="viewing"><span>${state.viewing.type === 'public' ? 'Perfil público' : 'Ficha de un miembro de tu hermandad'}</span>${state.me ? `<button data-back>Volver a ${esc(state.me.name)}</button>` : '<button data-open="search">Buscar otro</button>'}</div>` : ''}
+    ${state.viewing && state.viewing.type !== 'bnet' ? `<div class="viewing"><span>${state.viewing.type === 'public' ? 'Perfil público' : 'Ficha de un miembro de tu hermandad'}</span>${state.me ? `<button data-back>Volver a ${esc(state.me.name)}</button>` : '<button data-open="search">Buscar otro</button>'}</div>` : ''}
 `;
   }
 
@@ -344,6 +350,21 @@
     const t = d.talents;
     const open = state.tab === 'talents' ? 'on' : '';
     if (!arr(t?.trees).length) {
+      const api = d.talentsApi;
+      if (api?.specs?.length) {
+        const specs = api.specs.filter((sp) => sp.points > 0);
+        const sum = `<div class="frame"><h2 class="title">${esc(api.spec || 'Talentos')}<span class="right num">${specs.reduce((a, b) => a + b.points, 0)}</span></h2>
+          <div class="split num">${specs.map((sp) => `<span><b>${sp.points}</b> ${esc(sp.name)}</span>`).join('')}</div></div>`;
+        state.apiTalents = specs;
+        return `<section class="panel ${open}" data-panel="talents" role="tabpanel">${sum}${specs.map((sp, si) => `<div class="frame">
+          <h2 class="title">${esc(sp.name)}<span class="right num">${sp.points}</span></h2>
+          ${sp.talents.map((tl, ti) => `<button class="row" data-atal="${si}:${ti}">
+            <span class="slot" style="--q:#ffd100">${tl.icon ? `<img src="${icon(tl.icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+            <span class="txt"><span class="nm" style="color:var(--parchment)">${esc(tl.name)}</span><span class="kd">${esc(tl.desc || '')}</span></span>
+            <span class="il num">${tl.rank}</span>
+          </button>`).join('')}
+        </div>`).join('')}</section>`;
+      }
       return `<section class="panel ${open}" data-panel="talents" role="tabpanel"><p class="state">Sin datos de talentos.</p></section>`;
     }
     const names = BRANCHES[state.current?.class?.file] || [];
@@ -382,6 +403,26 @@
     const g = state.guild;
     if (!g) return `<section class="panel ${open}" data-panel="guild" role="tabpanel"><div class="frame"><div class="skel" style="height:6rem"></div></div></section>`;
     if (g.none) return `<section class="panel ${open}" data-panel="guild" role="tabpanel"><p class="state">Este personaje no está en ninguna hermandad.</p></section>`;
+    if (g.source === 'bnet') {
+      const ranks = [];
+      for (const m of g.members) {
+        let r = ranks.find((x) => x.name === m.rank);
+        if (!r) { r = { name: m.rank, members: [] }; ranks.push(r); }
+        r.members.push(m);
+      }
+      const row = (m) => {
+        const cc = CLASS_COLORS[m.class?.file] || 'var(--parchment)';
+        return `<a class="mem" href="${bnetUrl(g.guild.region, m.slug)}" style="--cc:${cc}">
+          <span class="slot" style="--q:${cc}"><img src="${classIcon(m.class?.file)}" alt="" loading="lazy" onerror="this.remove()"></span>
+          <span class="who2"><b>${esc(m.name)}</b><span>Nivel ${esc(m.level ?? '?')}</span></span>
+          <span class="side2">${m.avgItemLevel ? `<b class="num">${fmt(m.avgItemLevel, 1)}</b>Nivel obj.` : 'Ver ficha'}</span>
+        </a>`;
+      };
+      return `<section class="panel ${open}" data-panel="guild" role="tabpanel"><div class="frame">
+        <h2 class="title">${esc(g.guild.name)}<span class="right num">${fmt(g.guild.members)}</span></h2>
+        ${ranks.map((r) => `<h3 class="rank">${esc(r.name)}</h3>${r.members.map(row).join('')}`).join('')}
+      </div></section>`;
+    }
     const f = state.guildFilter;
     const list = g.members.filter((m) => (f === 'addon' ? m.addon : f === 'online' ? m.online : true));
     const ranks = [];
@@ -424,18 +465,18 @@
   }
 
   function searchHtml(results, q) {
-    if (!q || q.length < 2) return `<p class="hint" style="text-align:center">Escribe al menos 2 letras.${state.list.length ? ' Salen tus personajes y' : ' Salen'} los personajes de quienes usan el addon.</p>`;
+    if (!q || q.length < 2) return '<p class="hint" style="text-align:center">Escribe el nombre y el apellido del personaje, por ejemplo «Letual Earthshock», o el nombre de una hermandad.</p>';
     const own = ownMatches(q);
     const ownKeys = new Set(own.map((p) => `${p.name}|${p.realm}`));
     const others = results.filter((r) => !ownKeys.has(`${r.name}|${r.realm}`));
-    if (!own.length && !others.length) return '<p class="hint" style="text-align:center">Nadie con ese nombre o hermandad. Si es de otro jugador, puede que lo tenga oculto o no use el addon.</p>';
+    if (!own.length && !others.length) return `<p class="hint" style="text-align:center">${q.trim().split(/\s+/).length === 2 ? 'No existe en Battle.net (Europa) o aún no tiene nivel 10.' : 'Escribe nombre y apellido para buscarlo en Battle.net.'}</p>`;
     const mine = own.map((p) => `<button class="mem" data-char="${esc(p.realm)}/${esc(p.name)}" style="--cc:${CLASS_COLORS[p.class?.file] || 'var(--parchment)'}">
       <span class="slot" style="--q:${CLASS_COLORS[p.class?.file] || '#4a3c25'}"><img src="${classIcon(p.class?.file)}" alt="" loading="lazy" onerror="this.remove()"></span>
       <span class="who2"><b>${esc(p.name)}${p.realm && p.realm !== 'Forever' ? ` ${esc(p.realm)}` : ''}</b><span>Nivel ${esc(p.level ?? '?')} · ${esc(p.class?.name || '')}</span></span>
       <span class="side2">Tuyo</span>
     </button>`).join('');
-    return mine + others.map((r) => `<button class="mem" data-public="${r.id}" style="--cc:${CLASS_COLORS[r.class?.file] || 'var(--parchment)'}">
-      <span class="slot" style="--q:${CLASS_COLORS[r.class?.file] || '#4a3c25'}"><img src="${classIcon(r.class?.file)}" alt="" loading="lazy" onerror="this.remove()"></span>
+    return mine + others.map((r) => `<button class="mem" ${r.source === 'bnet' ? `data-bnet="${esc(r.region)}/${esc(r.slug)}"` : `data-public="${r.id}"`} style="--cc:${CLASS_COLORS[r.class?.file] || 'var(--parchment)'}">
+      <span class="slot" style="--q:${CLASS_COLORS[r.class?.file] || '#4a3c25'}"><img src="${r.media?.avatar ? media(r.media.avatar) : classIcon(r.class?.file)}" alt="" loading="lazy" onerror="this.remove()"></span>
       <span class="who2"><b>${esc(r.name)}</b><span>Nivel ${esc(r.level ?? '?')} · ${esc(r.class?.name || '')}${r.guild?.name ? ` · &lt;${esc(r.guild.name)}&gt;` : ''}</span></span>
       <span class="side2">${r.avgItemLevel ? `<b class="num">${fmt(r.avgItemLevel, 1)}</b>Nivel obj.` : ''}</span>
     </button>`).join('');
@@ -480,24 +521,40 @@
     app.innerHTML = `<header class="home">
         <img class="mark" src="/app/icons/mark.svg" alt="" width="88" height="108">
         <h1 class="name wordmark">Forever Armory</h1>
-        <p class="sub">Tu personaje de World of Warcraft: Forever en el móvil: equipo, estadísticas, talentos, profesiones y hermandad.</p>
-        <div class="actions"><a class="btn" href="${REPO}/releases/latest" target="_blank" rel="noopener">Descargar el addon</a></div>
+        <p class="sub">La armería de World of Warcraft: Forever en el móvil: equipo, estadísticas, talentos, profesiones, reputación y hermandad.</p>
       </header>
       <div class="frame">
-        <h2 class="title">Buscar personajes</h2>
-        <input class="search-input" type="search" placeholder="Nombre o hermandad" autocomplete="off" aria-label="Nombre o hermandad">
+        <h2 class="title">Busca tu personaje</h2>
+        <input class="search-input" type="search" placeholder="Nombre Apellido" autocomplete="off" autocapitalize="words" aria-label="Nombre y apellido del personaje">
         <div class="search-results"></div>
       </div>
       <div class="frame">
-        <h2 class="title">Cómo empezar</h2>
+        <h2 class="title">Cómo funciona</h2>
         <ol class="steps">
-          <li><div><b>Instala el addon</b><span>Copia la carpeta ForeverArmory en Interface/AddOns del cliente de Forever.</span></div></li>
-          <li><div><b>Abre el uploader</b><span>Sube tus datos al cerrar sesión o al hacer <code>/reload</code>. No hace falta crear cuenta.</span></div></li>
-          <li><div><b>Escribe <code>/farm sync</code></b><span>Te da tu enlace privado y un QR para abrirlo en el móvil. Tu personaje sale en el buscador sin el oro; con <code>/farm privado</code> lo ocultas.</span></div></li>
+          <li><div><b>Sin instalar nada</b><span>Los datos salen de la armería oficial de Blizzard. Basta con buscar nombre y apellido.</span></div></li>
+          <li><div><b>Se actualiza solo</b><span>Blizzard guarda tu personaje al cerrar sesión; aquí se refresca al visitarlo.</span></div></li>
+          <li><div><b>Comparte</b><span>Cada ficha tiene su enlace y puedes compartirla como imagen, junto con tus objetos.</span></div></li>
         </ol>
       </div>
       ${footer()}`;
     bindSearch(app, false);
+  }
+
+  async function loadBnet(region, slug) {
+    const res = await getJson(`/api/c/${encodeURIComponent(region)}/${encodeURIComponent(slug)}`);
+    state.viewing = { type: 'bnet', region, slug };
+    state.data = res.snapshot;
+    state.current = res.character;
+    state.tab = 'gear';
+    state.guild = res.character.guild?.slug ? null : { none: true };
+    document.title = `${res.character.name} · Forever Armory`;
+    render();
+    if (res.character.guild?.slug) {
+      getJson(`/api/g/${encodeURIComponent(region)}/${encodeURIComponent(res.character.guild.slug)}`)
+        .then((g) => { state.guild = { source: 'bnet', ...g }; })
+        .catch(() => { state.guild = { none: true }; })
+        .finally(render);
+    }
   }
 
   async function loadPublic(id) {
@@ -688,7 +745,7 @@
 
     // Cabecera
     const cls = CLASS_COLORS[c.class?.file] || '#ebdec2';
-    portraitAt(ctx, await loadImg(classIcon(c.class?.file)), pad + 62, pad + 70, 66, c.level, cls);
+    portraitAt(ctx, (c.media?.avatar && await loadImg(media(c.media.avatar))) || await loadImg(classIcon(c.class?.file)), pad + 62, pad + 70, 66, c.level, cls);
     ctx.textAlign = 'left'; ctx.fillStyle = '#e3cfa4'; ctx.font = '700 64px Cinzel';
     ctx.fillText(fitText(ctx, c.name, W - pad * 2 - 150 - 220), pad + 150, pad + 62);
     ctx.font = '400 32px "Open Sans"'; ctx.fillStyle = '#b8a888';
@@ -824,7 +881,7 @@
   function render() {
     const d = state.data;
     const c = state.current;
-    const showGuild = !!state.me && state.viewing?.type !== 'public';
+    const showGuild = (!!state.me && state.viewing?.type !== 'public') || (state.viewing?.type === 'bnet' && !!state.current?.guild);
     if (!showGuild && state.tab === 'guild') state.tab = 'gear';
     app.innerHTML = header(d, c) + installCard() + gearPanel(d) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + repPanel(d) + (showGuild ? guildPanel() : '') + footer();
     $('#tabs').hidden = false;
@@ -852,6 +909,21 @@
     if (e.target.closest('[data-install-no]')) { try { localStorage.setItem('fa-install', 'no'); } catch { /* sin almacenamiento */ } return render(); }
     const si = e.target.closest('[data-share-item]');
     if (si) return shareItem(si.dataset.shareItem);
+    const bn = e.target.closest('[data-bnet]');
+    if (bn) { location.href = `/c/${bn.dataset.bnet}`; return; }
+    const at = e.target.closest('[data-atal]');
+    if (at) {
+      const [si, ti] = at.dataset.atal.split(':').map(Number);
+      const tl = state.apiTalents?.[si]?.talents?.[ti];
+      if (tl) {
+        openSheet(`<div class="tt">
+          <div class="tt-head">${tl.icon ? `<span class="slot" style="--q:#ffd100"><img src="${icon(tl.icon)}" alt=""></span>` : ''}<div><div class="tt-name">${esc(tl.name)}</div><div class="faint">Rango ${tl.rank}</div></div></div>
+          <p class="tt-desc">${esc(tl.desc || '')}</p>
+          ${tl.spellId ? `<div class="actions"><a class="btn ghost" href="https://www.wowhead.com/forever/es/spell=${tl.spellId}" target="_blank" rel="noopener">Ver en Wowhead</a></div>` : ''}
+        </div>`, true);
+      }
+      return;
+    }
     const pub = e.target.closest('[data-public]');
     if (pub) {
       if (!publicId && !publicCharId) { location.href = `/p/${pub.dataset.public}`; return; }
@@ -920,6 +992,14 @@
   }
 
   async function start() {
+    if (bnetPath) {
+      try { await loadBnet(bnetPath[1].toLowerCase(), decodeURIComponent(bnetPath[2]).toLowerCase()); } catch (err) {
+        showState(err.status === 404 ? 'Personaje no encontrado' : 'Sin conexión', err.status === 404
+          ? 'Comprueba el nombre y el apellido. Blizzard solo muestra personajes de nivel 10 o más.'
+          : 'No se han podido cargar los datos. Inténtalo de nuevo en un momento.');
+      }
+      return;
+    }
     if (publicCharId) {
       try { await loadPublic(publicCharId); } catch { showState('Perfil no disponible', 'Este personaje no existe o su dueño lo ha hecho privado.'); }
       return;

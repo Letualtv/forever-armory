@@ -3,6 +3,7 @@
 use App\Http\Controllers\ArmoryController;
 use App\Http\Controllers\BnetController;
 use App\Http\Controllers\IconController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\SnapshotController;
@@ -26,6 +27,7 @@ Route::middleware('throttle:public')->group(function () {
     Route::get('/g/{region}/{slug}', [BnetController::class, 'guild'])->where('region', '[a-zA-Z]{2}');
     Route::get('/public/{id}', [PublicController::class, 'show'])->whereNumber('id');
     Route::get('/trees/{treeId}', [TalentTreeController::class, 'show'])->whereNumber('treeId');
+    Route::get('/media', [MediaController::class, 'show']);
     Route::get('/icons/{fileDataId}.png', [IconController::class, 'show'])->whereNumber('fileDataId');
     Route::get('/icons/name/{name}.jpg', [IconController::class, 'byName'])->where('name', '[a-z0-9_]{2,80}');
 });
