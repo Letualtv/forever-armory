@@ -206,9 +206,7 @@
   function historyHtml() {
     if (state.current?.source !== 'bnet') return '';
     const pts = arr(state.history).filter((h) => h.il > 0);
-    if (pts.length < 2) {
-      return '<div class="frame"><h2 class="title">Evolución</h2><p class="hint">La gráfica del nivel de objeto aparece cuando la ficha tiene datos de al menos dos días.</p></div>';
-    }
+    if (pts.length < 2) return '';
     const W = 320, H = 110, P = 6;
     const vals = pts.map((h) => h.il);
     let min = Math.min(...vals), max = Math.max(...vals);
@@ -713,25 +711,26 @@
   function home() {
     document.body.classList.remove('has-char');
     $('#tabs').hidden = true;
-    app.innerHTML = `<header class="home">
+    const hasFavs = favs().length > 0;
+    app.innerHTML = `<header class="home${hasFavs ? ' compact' : ''}">
         <img class="mark" src="/app/icons/mark.svg" alt="" width="88" height="108">
         <h1 class="name wordmark">Forever Armory</h1>
-        <p class="sub">La armería de World of Warcraft: Forever en el móvil: equipo, estadísticas, talentos, profesiones, reputación y hermandad.</p>
+        <p class="sub">Equipo, talentos, reputación y hermandad de cualquier personaje de WoW Forever.</p>
       </header>
-      ${favsHtml()}
-      <div class="frame">
-        <h2 class="title">${favs().length ? 'Buscar personajes' : 'Busca tu personaje'}</h2>
-        <input class="search-input" type="search" placeholder="Nombre Apellido" autocomplete="off" autocapitalize="words" aria-label="Nombre y apellido del personaje">
+      <div class="frame search-card">
+        <input class="search-input" type="search" placeholder="Nombre Apellido o hermandad" autocomplete="off" autocapitalize="words" aria-label="Buscar personaje o hermandad">
         <div class="search-results"></div>
       </div>
-      <div class="frame">
+      ${favsHtml()}
+      <div data-install-slot>${installCard('home')}</div>
+      ${hasFavs ? '' : `<div class="frame">
         <h2 class="title">Cómo funciona</h2>
         <ol class="steps">
-          <li><div><b>Sin instalar nada</b><span>Los datos salen de la armería oficial de Blizzard. Basta con buscar nombre y apellido.</span></div></li>
-          <li><div><b>Se actualiza solo</b><span>Blizzard guarda tu personaje al cerrar sesión; aquí se refresca al visitarlo.</span></div></li>
-          <li><div><b>Guárdalo</b><span>Pulsa la estrella de una ficha y aparecerá aquí, en «Mis personajes».</span></div></li>
+          <li><div><b>Sin instalar nada</b><span>Los datos salen de la armería oficial de Blizzard. Basta con el nombre y el apellido.</span></div></li>
+          <li><div><b>Siempre al día</b><span>La ficha se actualiza sola cada vez que alguien la abre.</span></div></li>
+          <li><div><b>Guárdalo</b><span>Pulsa la estrella de una ficha y la tendrás aquí, en «Mis personajes».</span></div></li>
         </ol>
-      </div>
+      </div>`}
       ${footer()}`;
     bindSearch(app, false);
   }
@@ -1152,15 +1151,28 @@
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvent = null;
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; if (state.data) render(); });
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; rerender(); });
+  // Vuelve a pintar la pantalla actual (inicio o ficha) sin perder la búsqueda escrita
+  function rerender() {
+    if (state.data && document.body.classList.contains('has-char')) return render();
+    const slot = document.querySelector('[data-install-slot]');
+    if (slot) slot.innerHTML = installCard('home');
+  }
   const installDismissed = () => { try { return localStorage.getItem('fa-install') === 'no'; } catch { return false; } };
 
-  function installCard() {
-    if (!publicId || standalone() || installDismissed() || state.viewing) return '';
+  const isMobile = () => matchMedia('(pointer: coarse)').matches;
+  function installCard(where = 'home') {
+    if (standalone() || installDismissed()) return '';
+    // En una ficha solo si es uno de tus personajes guardados
+    if (where === 'char' && !(state.current && isFav(state.current))) return '';
     if (!installEvent && !isIOS) return '';
+    const title = isMobile() ? 'Guárdala en tu móvil' : 'Instálala en tu ordenador';
+    const text = isIOS
+      ? 'Toca <b class="ios-share" aria-label="Compartir"></b> y luego «Añadir a pantalla de inicio». Tu personaje y tu hermandad, a un toque.'
+      : 'Se abre como una app, sin navegador: tu personaje y tu hermandad siempre a mano.';
     return `<div class="install frame">
-      <img src="/app/icons/icon-192.png" alt="" width="40" height="40">
-      <div class="txt"><b>Instala tu armería</b><span>${isIOS ? 'Pulsa Compartir y luego «Añadir a pantalla de inicio».' : 'Ábrela como una app, a pantalla completa.'}</span></div>
+      <img src="/app/icons/icon-192.png" alt="" width="44" height="44">
+      <div class="txt"><b>${title}</b><span>${text}</span></div>
       ${isIOS ? '' : '<button class="btn" data-install>Instalar</button>'}
       <button class="x" data-install-no aria-label="No mostrar más">✕</button>
     </div>`;
@@ -1173,7 +1185,7 @@
     const c = state.current;
     const showGuild = (!!state.me && state.viewing?.type !== 'public') || (state.viewing?.type === 'bnet' && !!state.current?.guild);
     if (!showGuild && state.tab === 'guild') state.tab = 'gear';
-    app.innerHTML = header(d, c) + installCard() + gearPanel(d) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + repPanel(d) + (showGuild ? guildPanel() : '') + footer();
+    app.innerHTML = header(d, c) + installCard('char') + gearPanel(d) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + repPanel(d) + (showGuild ? guildPanel() : '') + footer();
     $('#tabs').hidden = false;
     $('[data-tab="guild"]').hidden = !showGuild;
     $('#tabs').style.gridTemplateColumns = `repeat(${showGuild ? 6 : 5}, 1fr)`;
@@ -1199,8 +1211,8 @@
     if (e.target.closest('[data-fav]')) return toggleFav();
     const mk = e.target.closest('[data-main]');
     if (mk) { store.set('fa-main', mk.dataset.main); return home(); }
-    if (e.target.closest('[data-install]') && installEvent) { installEvent.prompt(); installEvent.userChoice.finally(() => { installEvent = null; render(); }); return; }
-    if (e.target.closest('[data-install-no]')) { try { localStorage.setItem('fa-install', 'no'); } catch { /* sin almacenamiento */ } return render(); }
+    if (e.target.closest('[data-install]') && installEvent) { installEvent.prompt(); installEvent.userChoice.finally(() => { installEvent = null; rerender(); }); return; }
+    if (e.target.closest('[data-install-no]')) { try { localStorage.setItem('fa-install', 'no'); } catch { /* sin almacenamiento */ } return rerender(); }
     const si = e.target.closest('[data-share-item]');
     if (si) return shareItem(si.dataset.shareItem);
     const bn = e.target.closest('[data-bnet]');

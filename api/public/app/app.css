@@ -566,3 +566,43 @@ a.btn { display: flex; }
 .vs-it .il.win { color: #4ade80; }
 .vs-it .il.lose { color: var(--parchment-3); font-weight: 400; }
 .vs-mid small { text-align: center; }
+
+/* ---------- Revisión de UX (inicio, instalación, barra superior) ---------- */
+.home { padding: 1.75rem 0 1rem; }
+.home .mark { width: 5rem; margin-bottom: 0.75rem; }
+.home .name { font-size: 2rem; }
+.home .sub { font-size: 0.875rem; color: var(--parchment-2); }
+/* Con personajes guardados la portada se encoge: lo importante es entrar rápido */
+.home.compact { display: flex; align-items: center; justify-content: center; gap: 0.625rem; padding: 1.25rem 0 0.75rem; }
+.home.compact .mark { width: 2.25rem; margin: 0; }
+.home.compact .name { font-size: 1.5rem; margin: 0; }
+.home.compact .sub { display: none; }
+.search-card { padding: 0.625rem; }
+.search-card .search-input { margin: 0; }
+.search-card .search-results:empty { display: none; }
+
+.install { border: 1px solid var(--sand-line); }
+.install b { font-size: 0.9375rem; }
+.install span { line-height: 1.4; }
+.ios-share {
+  display: inline-block; width: 0.9em; height: 1.1em; vertical-align: -0.15em; margin: 0 0.1em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M10 15V2M5 7l5-5 5 5M6 11H3v11h14V11h-3'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M10 15V2M5 7l5-5 5 5M6 11H3v11h14V11h-3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* En el móvil la barra superior lleva solo el emblema: el nombre en dos líneas estorbaba */
+@media (max-width: 30rem) { .appbar .brand span { display: none; } }
+
+/* Barra inferior: etiquetas que no se montan */
+.tab { min-width: 0; padding: 0 0.125rem; }
+.tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.01em; }
+
+/* Escritorio: nada desborda en horizontal y las pestañas se desplazan si no caben */
+@media (min-width: 64rem) {
+  body.has-char #app > * { min-width: 0; }
+  body.has-char #tabs { overflow-x: auto; scrollbar-width: none; }
+  body.has-char #tabs::-webkit-scrollbar { display: none; }
+  body.has-char .tab { flex: 0 0 auto; }
+  html, body { overflow-x: hidden; }
+}
