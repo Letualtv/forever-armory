@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.1
+- Botón "Avisar a la hermandad" en el panel de bloqueos.
+- El panel de bloqueos tiene la misma altura que la ventana y solo muestra la barra de desplazamiento cuando hace falta.
+
 ## v0.4.0
 - Textos en español, inglés, alemán, francés, portugués, italiano y ruso; comandos también en inglés (/farm profile, guild, lockouts, share…).
 - Especialización real en WoW Forever a partir de los puntos de talento.

@@ -551,6 +551,7 @@ local function MakeWindow()
     local rows = win.groupRows or 0
     local h = 156 + (rows > 0 and rows * 60 or 22) + (copy:IsShown() and 50 or 6)
     win:SetHeight(h)
+    if win.gp then win.gp:SetHeight(math.max(h, 300)) end
   end
   win.Resize = Resize
   local function Select(text, url)
@@ -679,7 +680,19 @@ local function MakeWindow()
   refresh:SetScript("OnClick", function() Send("Q"); Broadcast(true) end)
 
   local scroll = CreateFrame("ScrollFrame", nil, gp, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 10, -40); scroll:SetPoint("BOTTOMRIGHT", -30, 10)
+  scroll:SetPoint("TOPLEFT", 10, -40); scroll:SetPoint("BOTTOMRIGHT", -30, 44)
+  win.gp = gp; gp:SetHeight(math.max(win:GetHeight(), 300))
+
+  -- Botón para dar a conocer el addon en la hermandad (como mucho una vez cada 10 minutos)
+  local tell = CreateFrame("Button", nil, gp, "UIPanelButtonTemplate")
+  tell:SetSize(276, 24); tell:SetPoint("BOTTOM", 0, 12); tell:SetText(L("Avisar a la hermandad"))
+  Tip(tell, L("Avisar a la hermandad"), L("Escribe en el chat de hermandad dónde conseguir el addon, para que más compañeros aparezcan aquí."))
+  tell:SetScript("OnClick", function()
+    if not IsInGuild() then return Print(L("No estás en ninguna hermandad.")) end
+    if db and db.lastTell and time() - db.lastTell < 600 then return Print(L("Ya avisaste hace poco.")) end
+    if db then db.lastTell = time() end
+    SendChatMessage(L("MENSAJE_HERMANDAD"), "GUILD")
+  end)
   local body = CreateFrame("Frame", nil, scroll); body:SetSize(258, 10)
   scroll:SetScrollChild(body)
   local empty = body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -775,6 +788,9 @@ local function MakeWindow()
       y = y + 6
     end
     body:SetHeight(math.max(10, y))
+    -- La barra de desplazamiento solo aparece si hace falta
+    local sb = scroll.ScrollBar or _G[(scroll:GetName() or "") .. "ScrollBar"]
+    if sb then sb:SetShown(y > scroll:GetHeight()) end
   end
   gp:SetScript("OnShow", refreshGuildPanel)
   gp:Hide()

@@ -3,6 +3,7 @@ package-as: ForeverArmory
 ignore:
   - legacy
   - docs
+  - tools
   - api
   - README.md
   - .github

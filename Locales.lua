@@ -50,6 +50,10 @@ local enUS = {
   ["Botón del minimapa oculto. /farm mostrar para volver a verlo."] = "Minimap button hidden. /farm show to bring it back.",
   ["Botón del minimapa visible."] = "Minimap button shown.",
   ["AYUDA"] = "/farm: window · /farm profile · /farm guild · /farm target · /farm lockouts · /farm free [raid] · /farm share · /farm Name Surname · /farm hide | show",
+  ["Avisar a la hermandad"] = "Tell my guild",
+  ["Escribe en el chat de hermandad dónde conseguir el addon, para que más compañeros aparezcan aquí."] = "Posts in guild chat where to get the addon, so more guildmates show up here.",
+  ["Ya avisaste hace poco."] = "You already told your guild a moment ago.",
+  ["MENSAJE_HERMANDAD"] = "I use Forever Armory: our guild's raid lockouts, who's free and armory links in one click. Get it on CurseForge: Forever Armory Companion.",
   ["GRUPO"] = "GROUP",
   ["No estás en grupo"] = "Not in a group",
 }
@@ -100,6 +104,10 @@ local deDE = {
   ["Botón del minimapa oculto. /farm mostrar para volver a verlo."] = "Minikarten-Knopf ausgeblendet. /farm show blendet ihn wieder ein.",
   ["Botón del minimapa visible."] = "Minikarten-Knopf sichtbar.",
   ["AYUDA"] = "/farm: Fenster · /farm profile · /farm guild · /farm target · /farm lockouts · /farm free [Schlachtzug] · /farm share · /farm Name Nachname · /farm hide | show",
+  ["Avisar a la hermandad"] = "Gilde informieren",
+  ["Escribe en el chat de hermandad dónde conseguir el addon, para que más compañeros aparezcan aquí."] = "Schreibt in den Gildenchat, wo es das Addon gibt, damit hier mehr Mitglieder erscheinen.",
+  ["Ya avisaste hace poco."] = "Du hast deine Gilde gerade erst informiert.",
+  ["MENSAJE_HERMANDAD"] = "Ich nutze Forever Armory: Schlachtzugssperren der Gilde, wer frei ist und Arsenal-Links mit einem Klick. Auf CurseForge: Forever Armory Companion.",
   ["GRUPO"] = "GRUPPE",
   ["No estás en grupo"] = "Nicht in einer Gruppe",
 }
@@ -150,6 +158,10 @@ local frFR = {
   ["Botón del minimapa oculto. /farm mostrar para volver a verlo."] = "Bouton de la minicarte masqué. /farm show pour le réafficher.",
   ["Botón del minimapa visible."] = "Bouton de la minicarte affiché.",
   ["AYUDA"] = "/farm : fenêtre · /farm profile · /farm guild · /farm target · /farm lockouts · /farm free [raid] · /farm share · /farm Nom Prénom · /farm hide | show",
+  ["Avisar a la hermandad"] = "Prévenir ma guilde",
+  ["Escribe en el chat de hermandad dónde conseguir el addon, para que más compañeros aparezcan aquí."] = "Indique dans le chat de guilde où trouver l'addon, pour que plus de membres apparaissent ici.",
+  ["Ya avisaste hace poco."] = "Tu as déjà prévenu ta guilde il y a peu.",
+  ["MENSAJE_HERMANDAD"] = "J'utilise Forever Armory : verrous de raid de la guilde, qui est libre et liens d'armurerie en un clic. Sur CurseForge : Forever Armory Companion.",
   ["GRUPO"] = "GROUPE",
   ["No estás en grupo"] = "Pas en groupe",
 }
@@ -200,6 +212,10 @@ local ptBR = {
   ["Botón del minimapa oculto. /farm mostrar para volver a verlo."] = "Botão do minimapa oculto. /farm show para mostrá-lo.",
   ["Botón del minimapa visible."] = "Botão do minimapa visível.",
   ["AYUDA"] = "/farm: janela · /farm profile · /farm guild · /farm target · /farm lockouts · /farm free [raide] · /farm share · /farm Nome Sobrenome · /farm hide | show",
+  ["Avisar a la hermandad"] = "Avisar a guilda",
+  ["Escribe en el chat de hermandad dónde conseguir el addon, para que más compañeros aparezcan aquí."] = "Escreve no chat da guilda onde baixar o addon, para mais membros aparecerem aqui.",
+  ["Ya avisaste hace poco."] = "Você já avisou a guilda há pouco.",
+  ["MENSAJE_HERMANDAD"] = "Uso o Forever Armory: bloqueios de raide da guilda, quem está livre e links da armaria em um clique. No CurseForge: Forever Armory Companion.",
   ["GRUPO"] = "GRUPO",
   ["No estás en grupo"] = "Fora de grupo",
 }
@@ -250,6 +266,10 @@ local itIT = {
   ["Botón del minimapa oculto. /farm mostrar para volver a verlo."] = "Pulsante della minimappa nascosto. /farm show per mostrarlo.",
   ["Botón del minimapa visible."] = "Pulsante della minimappa visibile.",
   ["AYUDA"] = "/farm: finestra · /farm profile · /farm guild · /farm target · /farm lockouts · /farm free [incursione] · /farm share · /farm Nome Cognome · /farm hide | show",
+  ["Avisar a la hermandad"] = "Avvisa la gilda",
+  ["Escribe en el chat de hermandad dónde conseguir el addon, para que más compañeros aparezcan aquí."] = "Scrive nel chat di gilda dove trovare l'addon, così più compagni compaiono qui.",
+  ["Ya avisaste hace poco."] = "Hai già avvisato la gilda poco fa.",
+  ["MENSAJE_HERMANDAD"] = "Uso Forever Armory: blocchi delle incursioni della gilda, chi è libero e link all'armeria in un clic. Su CurseForge: Forever Armory Companion.",
   ["GRUPO"] = "GRUPPO",
   ["No estás en grupo"] = "Non in gruppo",
 }
@@ -300,11 +320,15 @@ local ruRU = {
   ["Botón del minimapa oculto. /farm mostrar para volver a verlo."] = "Кнопка у миникарты скрыта. /farm show — вернуть.",
   ["Botón del minimapa visible."] = "Кнопка у миникарты показана.",
   ["AYUDA"] = "/farm: окно · /farm profile · /farm guild · /farm target · /farm lockouts · /farm free [рейд] · /farm share · /farm Имя Фамилия · /farm hide | show",
+  ["Avisar a la hermandad"] = "Сообщить гильдии",
+  ["Escribe en el chat de hermandad dónde conseguir el addon, para que más compañeros aparezcan aquí."] = "Пишет в чат гильдии, где взять аддон, чтобы здесь появилось больше согильдийцев.",
+  ["Ya avisaste hace poco."] = "Вы уже недавно сообщали гильдии.",
+  ["MENSAJE_HERMANDAD"] = "Пользуюсь Forever Armory: КД рейдов гильдии, кто свободен и ссылки на оружейную в один клик. На CurseForge: Forever Armory Companion.",
   ["GRUPO"] = "ГРУППА",
   ["No estás en grupo"] = "Не в группе",
 }
 
-local es = { ["AYUDA"] = "/farm: ventana · /farm ficha · /farm hermandad · /farm objetivo · /farm bloqueos · /farm libres [banda] · /farm compartir · /farm Nombre Apellido · /farm ocultar | mostrar" }
+local es = { ["AYUDA"] = "/farm: ventana · /farm ficha · /farm hermandad · /farm objetivo · /farm bloqueos · /farm libres [banda] · /farm compartir · /farm Nombre Apellido · /farm ocultar | mostrar", ["MENSAJE_HERMANDAD"] = "Uso Forever Armory: bloqueos de banda de la hermandad, quién está libre y fichas con un clic. Búscalo en CurseForge: Forever Armory Companion." }
 local tables = { enUS = enUS, deDE = deDE, frFR = frFR, ptBR = ptBR, itIT = itIT, ruRU = ruRU, esES = es }
 local current = tables[lang] or enUS
 -- Uso: L("texto en español", ...) con formato opcional
