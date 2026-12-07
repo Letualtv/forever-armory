@@ -192,8 +192,11 @@ local function MakeWindow()
   logo:SetTexture("Interface\\AddOns\\ForeverArmory\\media\\icon")
   local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   title:SetPoint("LEFT", logo, "RIGHT", 8, 0); title:SetText("Forever Armory"); title:SetTextColor(0.89, 0.81, 0.64)
+  -- Botón de cerrar propio: el UIPanelCloseButton usa HideUIPanel, que no cierra ventanas no registradas
   local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", 2, 2)
+  close:SetSize(26, 26)
+  close:SetPoint("TOPRIGHT", -4, -6)
+  close:SetScript("OnClick", function() win:Hide() end)
 
   -- Enlace seleccionado para copiar
   local hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
