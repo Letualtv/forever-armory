@@ -1,32 +1,25 @@
-name: Battle.net probe
+name: Artisan
 
-# Prueba la API de Battle.net en el servidor para unos personajes de Forever.
+# Lanza en el servidor un comando de diagnóstico armory:* y muestra la salida.
 on:
   workflow_dispatch:
     inputs:
-      names:
-        description: 'Personajes separados por comas ("Nombre Apellido")'
-        default: 'Letual Earthshock, Nipego Nicuro'
-      region:
-        description: 'Región'
-        default: 'eu'
-      extra:
-        description: 'Opciones extra (p. ej. --raw=equipment,specializations o --path=/data/wow/... --ns=static)'
-        default: ''
+      command:
+        description: 'Comando (debe empezar por armory:)'
+        default: "armory:bnet-probe 'Letual Earthshock' 'Nipego Nicuro' --region=eu"
 
 jobs:
-  probe:
+  run:
     runs-on: ubuntu-latest
     env:
       SSH_HOST: ${{ secrets.SSH_HOST }}
       SSH_USER: ${{ secrets.SSH_USER }}
       SSH_KEY: ${{ secrets.SSH_KEY }}
-      NAMES: ${{ inputs.names }}
-      REGION: ${{ inputs.region }}
-      EXTRA: ${{ inputs.extra }}
+      CMD: ${{ inputs.command }}
     steps:
       - run: |
+          case "$CMD" in armory:*) ;; *) echo "Solo comandos armory:*"; exit 1 ;; esac
+          case "$CMD" in *';'*|*'&'*|*'|'*|*'`'*|*'$'*|*'>'*|*'<'*) echo "Caracteres no permitidos"; exit 1 ;; esac
           mkdir -p ~/.ssh && printf '%s\n' "$SSH_KEY" > ~/.ssh/k && chmod 600 ~/.ssh/k
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
-          ARGS=$(echo "$NAMES" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$' | sed "s/'//g; s/.*/'&'/" | tr '\n' ' ')
-          ssh -i ~/.ssh/k "$SSH_USER@$SSH_HOST" "cd /var/www/forever-armory && U=\$(id -u forever >/dev/null 2>&1 && echo forever || echo www-data) && runuser -u \$U -- php artisan armory:bnet-probe $ARGS --region=$REGION $EXTRA"
+          ssh -i ~/.ssh/k "$SSH_USER@$SSH_HOST" "cd /var/www/forever-armory && U=\$(id -u forever >/dev/null 2>&1 && echo forever || echo www-data) && runuser -u \$U -- php artisan $CMD"
