@@ -412,6 +412,14 @@
       }
       const row = (m) => {
         const cc = CLASS_COLORS[m.class?.file] || 'var(--parchment)';
+        // Blizzard no publica personajes de nivel inferior a 10
+        if ((m.level ?? 0) < 10) {
+          return `<div class="mem off" style="--cc:${cc}">
+            <span class="slot" style="--q:${cc}"><img src="${classIcon(m.class?.file)}" alt="" loading="lazy" onerror="this.remove()"></span>
+            <span class="who2"><b>${esc(m.name)}</b><span>Nivel ${esc(m.level ?? '?')}</span></span>
+            <span class="side2">Desde nivel 10</span>
+          </div>`;
+        }
         return `<a class="mem" href="${bnetUrl(g.guild.region, m.slug)}" style="--cc:${cc}">
           <span class="slot" style="--q:${cc}"><img src="${classIcon(m.class?.file)}" alt="" loading="lazy" onerror="this.remove()"></span>
           <span class="who2"><b>${esc(m.name)}</b><span>Nivel ${esc(m.level ?? '?')}</span></span>
@@ -991,7 +999,9 @@
   }
 
   function showState(title, text) {
-    app.innerHTML = `<div class="state"><h1>${esc(title)}</h1><p>${esc(text)}</p></div>`;
+    $('#tabs').hidden = true;
+    app.innerHTML = `<div class="state"><h1>${esc(title)}</h1><p>${esc(text)}</p>
+      <div class="actions" style="max-width:16rem;margin:1.25rem auto 0">${history.length > 1 ? '<button class="btn ghost" onclick="history.back()">Volver</button>' : ''}<a class="btn" href="/">Buscar otro</a></div></div>`;
   }
 
   async function start() {
