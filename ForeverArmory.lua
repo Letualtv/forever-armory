@@ -152,6 +152,27 @@ local function AverageItemLevel(unit)
   return total / n
 end
 
+-- Las funciones de especialización cambiaron de sitio entre versiones: se busca la que exista
+local SI = C_SpecializationInfo or {}
+local GetSpec = SI.GetSpecialization or GetSpecialization
+local GetSpecInfo = SI.GetSpecializationInfo or GetSpecializationInfo
+local GetSpecByID = GetSpecializationInfoByID or SI.GetSpecializationInfoByID
+local GetInspectSpec = SI.GetInspectSpecialization or GetInspectSpecialization
+
+local function PlayerSpecID()
+  if PlayerUtil and PlayerUtil.GetCurrentSpecID then
+    local ok, id = pcall(PlayerUtil.GetCurrentSpecID)
+    if ok and id and id > 0 then return id end
+  end
+  if GetSpec and GetSpecInfo then
+    local i = GetSpec()
+    if i and i > 0 then
+      local id = GetSpecInfo(i)
+      if id and id > 0 then return id end
+    end
+  end
+end
+
 local function SpecName(unit)
   local className = clean((UnitClass(unit)))
   local function ok(name)
@@ -162,15 +183,12 @@ local function SpecName(unit)
   -- 1) Especializaciones modernas
   local id
   if isPlayer then
-    if GetSpecialization and GetSpecializationInfo then
-      local i = GetSpecialization()
-      if i then local sid, name = GetSpecializationInfo(i); id = sid; if ok(name) then return name end end
-    end
-  elseif GetInspectSpecialization then
-    id = GetInspectSpecialization(unit)
+    id = PlayerSpecID()
+  elseif GetInspectSpec then
+    id = clean(GetInspectSpec(unit))
   end
-  if id and id > 0 and GetSpecializationInfoByID then
-    local name = ok(select(2, GetSpecializationInfoByID(id)))
+  if id and id > 0 and GetSpecByID then
+    local name = ok(select(2, GetSpecByID(id)))
     if name then return name end
   end
   -- 2) Talentos clásicos: la rama con más puntos
@@ -886,10 +904,12 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     ShowGuildLink()
   elseif cmd == "spec" then
     local unit = UnitIsPlayer("target") and "target" or "player"
-    local sid = UnitIsUnit(unit, "player") and GetSpecialization and GetSpecialization() and GetSpecializationInfo and GetSpecializationInfo(GetSpecialization())
-      or (GetInspectSpecialization and GetInspectSpecialization(unit))
-    Print(string.format("Especialización de %s: %s (id %s, ramas %s)", NameOf(unit) or "?", tostring(SpecName(unit)),
-      tostring(sid), tostring(GetNumTalentTabs and GetNumTalentTabs(unit ~= "player") or "-")))
+    local idx = GetSpec and GetSpec()
+    local info = idx and GetSpecInfo and { GetSpecInfo(idx) } or {}
+    Print(string.format("%s: %s | índice %s, id %s (%s), PlayerUtil %s, inspección %s, C_SpecializationInfo %s",
+      NameOf(unit) or "?", tostring(SpecName(unit)), tostring(idx), tostring(info[1]), tostring(info[2]),
+      tostring(PlayerUtil and PlayerUtil.GetCurrentSpecID and select(2, pcall(PlayerUtil.GetCurrentSpecID))),
+      tostring(GetInspectSpec and GetInspectSpec(unit)), tostring(C_SpecializationInfo ~= nil)))
   elseif cmd == "grupo" then
     PostGroupLinks()
   elseif cmd == "libres" then
