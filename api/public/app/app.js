@@ -1203,6 +1203,7 @@
     if (!showGuild && state.tab === 'guild') state.tab = 'gear';
     app.innerHTML = header(d, c) + installCard('char') + gearPanel(d) + statsPanel(d) + talentsPanel(d) + profsPanel(d) + repPanel(d) + (showGuild ? guildPanel() : '') + footer();
     $('#tabs').hidden = false;
+    document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)));
     $('[data-tab="guild"]').hidden = !showGuild;
     $('#tabs').style.gridTemplateColumns = `repeat(${showGuild ? 6 : 5}, 1fr)`;
     document.querySelectorAll('[data-wow]').forEach((img) => { if (!img.src) img.src = wowIcon(img.dataset.wow); });
