@@ -33,7 +33,7 @@ class Battlenet
         return $c;
     }
 
-    private function token(): string
+    public function token(): string
     {
         if (! $this->configured()) {
             throw new RuntimeException('Faltan BNET_CLIENT_ID / BNET_CLIENT_SECRET');
@@ -66,6 +66,33 @@ class Battlenet
             ]);
 
         return ['status' => $r->status(), 'data' => $r->ok() ? $r->json() : null];
+    }
+
+    /**
+     * Varias rutas de perfil a la vez.
+     *
+     * @param  array<string,string>  $paths  clave => ruta
+     * @return array<string, array{status:int, data:array|null}>
+     */
+    public function many(array $paths, string $namespace = 'profile'): array
+    {
+        $token = $this->token();
+        $responses = \Illuminate\Support\Facades\Http::pool(fn (\Illuminate\Http\Client\Pool $pool) => array_map(
+            fn ($key) => $pool->as($key)->withToken($token)->timeout(15)->acceptJson()
+                ->get("https://{$this->region}.api.blizzard.com{$paths[$key]}", [
+                    'namespace' => "{$namespace}-forever-{$this->region}",
+                    'locale' => $this->locale,
+                ]),
+            array_keys($paths)
+        ));
+        $out = [];
+        foreach ($paths as $key => $path) {
+            $r = $responses[$key] ?? null;
+            $ok = $r instanceof \Illuminate\Http\Client\Response;
+            $out[$key] = ['status' => $ok ? $r->status() : 0, 'data' => $ok && $r->ok() ? $r->json() : null];
+        }
+
+        return $out;
     }
 
     public function character(string $slug, string $sub = ''): array

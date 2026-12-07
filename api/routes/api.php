@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ArmoryController;
+use App\Http\Controllers\BnetController;
 use App\Http\Controllers\IconController;
 use App\Http\Controllers\OwnerController;
 use App\Http\Controllers\PublicController;
@@ -21,6 +22,8 @@ Route::middleware('throttle:public')->group(function () {
     Route::get('/a/{publicId}/{realm}/{name}/guild', [ArmoryController::class, 'guild']);
     Route::get('/a/{publicId}/{realm}/{name}/guild/{memberId}', [ArmoryController::class, 'guildMember'])->whereNumber('memberId');
     Route::get('/search', [PublicController::class, 'search']);
+    Route::get('/c/{region}/{slug}', [BnetController::class, 'show'])->where('region', '[a-zA-Z]{2}');
+    Route::get('/g/{region}/{slug}', [BnetController::class, 'guild'])->where('region', '[a-zA-Z]{2}');
     Route::get('/public/{id}', [PublicController::class, 'show'])->whereNumber('id');
     Route::get('/trees/{treeId}', [TalentTreeController::class, 'show'])->whereNumber('treeId');
     Route::get('/icons/{fileDataId}.png', [IconController::class, 'show'])->whereNumber('fileDataId');

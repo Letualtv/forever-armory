@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BnetCharacter;
 use App\Models\Character;
+use App\Services\Battlenet;
 use App\Models\ItemTooltip;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +39,29 @@ class PublicController extends Controller
             ->get()
             ->map(fn (Character $c) => ['id' => $c->id] + $c->summary());
 
-        return response()->json(['results' => $results]);
+        // Personajes de Battle.net: los ya conocidos y, si se escribe "Nombre Apellido", se busca en Blizzard
+        $bnetQuery = BnetCharacter::query();
+        foreach ($words as $word) {
+            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $word).'%';
+            $bnetQuery->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('guild_name', 'like', $like));
+        }
+        $bnet = $bnetQuery->orderByDesc('level')->limit(25)->get();
+        if (count($words) === 2 && preg_match('/^[\p{L}]{2,24}$/u', $words[0]) && preg_match('/^[\p{L}]{2,24}$/u', $words[1])) {
+            $slug = Battlenet::slug($q);
+            if (! $bnet->contains('slug', $slug)) {
+                $region = in_array($request->query('region'), BnetController::REGIONS, true) ? $request->query('region') : config('armory.bnet.region', 'eu');
+                $found = app(BnetController::class)->find($region, $slug);
+                if ($found) {
+                    $bnet->prepend($found);
+                }
+            }
+        }
+        // Si un personaje está en Battle.net y además usa el addon, sale solo una vez (la ficha automática)
+        $bnetNames = $bnet->map(fn ($c) => mb_strtolower($c->name))->all();
+        $results = $results->reject(fn ($r) => in_array(mb_strtolower($r['name'].' '.$r['realm']), $bnetNames, true))->values();
+        $bnetResults = $bnet->unique('id')->map(fn (BnetCharacter $c) => $c->summary())->values();
+
+        return response()->json(['results' => $bnetResults->concat($results)->values()]);
     }
 
     public function show(int $id): JsonResponse

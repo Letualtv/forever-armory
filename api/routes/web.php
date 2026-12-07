@@ -1,36 +1,45 @@
 <?php
 
+use App\Http\Controllers\BnetController;
+use App\Models\BnetCharacter;
 use App\Models\Character;
+use App\Services\Battlenet;
 use App\Models\Owner;
 use Illuminate\Support\Facades\Route;
 
 // La PWA es una sola página. Se sirve con las etiquetas de vista previa (Open Graph)
 // rellenadas para que al pegar el enlace en WhatsApp o Discord salga el personaje.
-$page = function (?Character $c, string $url) {
+$page = function (Character|BnetCharacter|null $c, string $url) {
     $html = file_get_contents(public_path('app/index.html'));
 
     if ($c) {
         $title = e($c->name.' · Nivel '.$c->level.' '.$c->class_name);
         $desc = e(trim(implode(' · ', array_filter([
-            $c->race_name, $c->spec_name,
+            $c->race_name, $c instanceof BnetCharacter ? ($c->data['talentsApi']['spec'] ?? null) : $c->spec_name,
             $c->avg_item_level ? 'Nivel de objeto '.number_format((float) $c->avg_item_level, 1, ',', '') : null,
-            $c->guild?->name ? '<'.$c->guild->name.'>' : null,
+            ($g = $c instanceof BnetCharacter ? $c->guild_name : $c->guild?->name) ? '<'.$g.'>' : null,
         ]))));
         $class = strtolower((string) ($c->class_file ?: 'warrior'));
+        $image = $c instanceof BnetCharacter && ! empty($c->data['media']['avatar'])
+            ? $c->data['media']['avatar']
+            : "https://wow.zamimg.com/images/wow/icons/large/classicon_{$class}.jpg";
         $meta = <<<HTML
             <meta property="og:type" content="profile">
             <meta property="og:title" content="{$title}">
             <meta property="og:description" content="{$desc} — Forever Armory">
             <meta property="og:url" content="{$url}">
-            <meta property="og:image" content="https://wow.zamimg.com/images/wow/icons/large/classicon_{$class}.jpg">
+            <meta property="og:image" content="{$image}">
             <meta name="twitter:card" content="summary">
             HTML;
         $html = str_replace('<title>Forever Armory</title>', "<title>{$title} · Forever Armory</title>\n".$meta, $html);
     }
 
     $headers = ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-cache'];
-    if ($url !== url('/')) {
+    // Las armerías privadas (enlace con clave) fuera de buscadores
+    if (str_contains($url, '/a/')) {
         $headers['X-Robots-Tag'] = 'noindex';
+    } elseif ($url !== url('/')) {
+        // perfiles públicos: indexables
     } else {
         $site = url('/');
         $html = str_replace('<title>Forever Armory</title>', <<<HTML
@@ -55,6 +64,19 @@ Route::get('/a/{publicId}', function (string $publicId) use ($page) {
 
     return $page($c, url('/a/'.$publicId));
 })->where('publicId', '[A-Za-z0-9]+');
+
+// Ficha automática desde Battle.net: /c/eu/letual-earthshock
+Route::get('/c/{region}/{slug}', function (string $region, string $slug) use ($page) {
+    $region = strtolower($region);
+    $c = in_array($region, BnetController::REGIONS, true)
+        ? app(BnetController::class)->find($region, Battlenet::slug($slug))
+        : null;
+
+    return $page($c, url("/c/{$region}/{$slug}"));
+})->where('region', '[a-zA-Z]{2}');
+
+Route::get('/g/{region}/{slug}', fn (string $region, string $slug) => $page(null, url("/g/{$region}/{$slug}")))
+    ->where('region', '[a-zA-Z]{2}');
 
 // Perfil público (solo si el jugador lo ha activado)
 Route::get('/p/{id}', function (int $id) use ($page) {
