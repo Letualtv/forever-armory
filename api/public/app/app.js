@@ -659,14 +659,14 @@
       const [ca, cb] = cmp(x, y);
       return `<div class="vs-row"><span class="num ${ca}">${fmt(x, d)}${x != null ? suf : ''}</span><span class="lbl">${esc(label)}</span><span class="num ${cb}">${fmt(y, d)}${y != null ? suf : ''}</span></div>`;
     };
-    const item = (i, slot, side) => (i
-      ? `<span class="vs-it ${side}" style="--q:var(--q${i.quality ?? 1})">${slotHtml(i, slot, { small: true }).replace('<button', '<span').replace('</button>', '</span>')}<span class="nm">${esc(i.name)}</span></span>`
+    const item = (i, slot, side, cls) => (i
+      ? `<span class="vs-it ${side}" style="--q:var(--q${i.quality ?? 1})">${slotHtml(i, slot, { small: true }).replace('<button', '<span').replace('</button>', '</span>')}<span class="nm">${esc(i.name)}</span><b class="num il ${cls}">${i.itemLevel || '—'}</b></span>`
       : `<span class="vs-it ${side} none">—</span>`);
     const slots = [1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18];
     const gear = slots.filter((sl) => ga[sl] || gb[sl]).map((sl) => {
       const x = ga[sl]?.itemLevel || null, y = gb[sl]?.itemLevel || null;
       const [ca, cb] = cmp(x, y);
-      return `<div class="vs-gear">${item(ga[sl], sl, 'l')}<span class="vs-mid"><span class="num ${ca}">${x ?? '—'}</span><small>${esc(SLOT[sl])}</small><span class="num ${cb}">${y ?? '—'}</span></span>${item(gb[sl], sl, 'r')}</div>`;
+      return `<div class="vs-gear">${item(ga[sl], sl, 'l', ca)}<span class="vs-mid"><small>${esc(SLOT[sl])}</small></span>${item(gb[sl], sl, 'r', cb)}</div>`;
     }).join('');
     const sa = A.snapshot.stats || {}, sb = B.snapshot.stats || {};
     const mx = (o) => (o && typeof o === 'object' ? Math.max(0, ...Object.values(o).filter((v) => typeof v === 'number')) : o ?? null);
