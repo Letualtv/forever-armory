@@ -40,7 +40,8 @@ class BnetController extends Controller
     public function find(string $region, string $slug, bool $allowImport = true): ?BnetCharacter
     {
         $c = BnetCharacter::where('region', $region)->where('slug', $slug)->first();
-        $age = $c ? time() - (int) $c->fetched_at : PHP_INT_MAX;
+        // Fichas guardadas con un formato antiguo se vuelven a importar
+        $age = $c && ($c->data['v'] ?? 1) >= 2 ? time() - (int) $c->fetched_at : PHP_INT_MAX;
         if (! $this->bnet->configured() || ! $allowImport) {
             return $c;
         }

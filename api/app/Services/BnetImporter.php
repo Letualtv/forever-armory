@@ -56,7 +56,7 @@ class BnetImporter
         }
 
         $gear = $this->gear($r['equipment']['data']['equipped_items'] ?? []);
-        $talents = $this->talents($r['specializations']['data'] ?? []);
+        $talents = $this->talents($r['specializations']['data'] ?? [], $region);
         $ilvls = array_filter(array_map(fn ($g) => in_array($g['slot'], [4, 19], true) ? null : ($g['itemLevel'] ?? null), $gear));
         $avg = $ilvls ? round(array_sum($ilvls) / count($ilvls), 1) : null;
 
@@ -64,6 +64,7 @@ class BnetImporter
         $classId = Arr::get($p, 'character_class.id');
         $data = [
             'source' => 'bnet',
+            'v' => 2,
             'name' => $name,
             'realm' => 'Forever',
             'level' => $p['level'] ?? null,
@@ -284,41 +285,100 @@ class BnetImporter
         ], $reps));
     }
 
-    private function talents(array $d): ?array
+    private function talents(array $d, string $region): ?array
     {
         $groups = $d['specialization_groups'] ?? [];
         if (! $groups) {
             return null;
         }
         $active = collect($groups)->firstWhere('is_active', true) ?? $groups[0];
+
+        // Rangos elegidos por id de talento
+        $picked = [];
+        $points = [];
+        foreach ($active['specializations'] ?? [] as $s) {
+            $sid = Arr::get($s, 'specialization.id');
+            foreach ($s['talents'] ?? [] as $t) {
+                $picked[Arr::get($t, 'talent.id')] = $t['talent_rank'] ?? 0;
+                $points[$sid] = ($points[$sid] ?? 0) + ($t['talent_rank'] ?? 0);
+            }
+        }
+
+        // Árboles de la clase (los tres) desde la API de datos, en caché una semana
+        $firstSpec = Arr::get($active, 'specializations.0.specialization.id');
+        $specs = $this->classTrees($region, $firstSpec);
+        if (! $specs) {
+            return null;
+        }
+
         $spellIds = [];
-        foreach ($groups as $g) {
-            foreach ($g['specializations'] ?? [] as $s) {
-                foreach ($s['talents'] ?? [] as $t) {
-                    $spellIds[] = Arr::get($t, 'spell_tooltip.spell.id');
-                }
+        foreach ($specs as $sp) {
+            foreach ($sp['nodes'] as $n) {
+                $spellIds[] = $n['spellId'];
             }
         }
         $icons = $this->wowhead->spells($spellIds);
-        $map = fn ($g) => array_map(fn ($s) => [
-            'name' => Arr::get($s, 'specialization.name'),
-            'points' => array_sum(array_column($s['talents'] ?? [], 'talent_rank')),
-            'talents' => array_map(fn ($t) => [
-                'name' => Arr::get($t, 'talent.name'),
-                'rank' => $t['talent_rank'] ?? 0,
-                'desc' => Arr::get($t, 'spell_tooltip.description'),
-                'spellId' => Arr::get($t, 'spell_tooltip.spell.id'),
-                'icon' => $icons[Arr::get($t, 'spell_tooltip.spell.id')]['icon'] ?? null,
-            ], $s['talents'] ?? []),
-        ], $g['specializations'] ?? []);
 
-        $specs = $map($active);
-        usort($specs, fn ($a, $b) => $b['points'] <=> $a['points']);
+        $out = [];
+        foreach ($specs as $sp) {
+            $nodes = array_map(function ($n) use ($picked, $icons) {
+                $rank = $picked[$n['talentId']] ?? 0;
+                $n['rank'] = $rank;
+                $n['icon'] = $icons[$n['spellId']]['icon'] ?? null;
+                $n['desc'] = $n['descs'][max(0, $rank - 1)] ?? ($n['descs'][0] ?? null);
+                unset($n['descs']);
 
-        return [
-            'spec' => $specs[0]['name'] ?? null,
-            'specs' => $specs,
-            'dual' => count($groups) > 1,
-        ];
+                return $n;
+            }, $sp['nodes']);
+            $out[] = ['id' => $sp['id'], 'name' => $sp['name'], 'points' => $points[$sp['id']] ?? array_sum(array_column($nodes, 'rank')), 'nodes' => $nodes];
+        }
+        $main = collect($out)->sortByDesc('points')->first();
+
+        return ['spec' => $main['name'] ?? null, 'specs' => $out, 'dual' => count($groups) > 1];
+    }
+
+    private function classTrees(string $region, ?int $specId): array
+    {
+        if (! $specId) {
+            return [];
+        }
+        $api = $this->bnet->region($region);
+        $index = \Illuminate\Support\Facades\Cache::remember("bnet:tt:index:{$region}", 604800, function () use ($api) {
+            $r = $api->get('/data/wow/talent-tree/index', 'static');
+            $list = [];
+            foreach ($r['data']['spec_talent_trees'] ?? [] as $t) {
+                if (preg_match('#talent-tree/(\d+)/playable-specialization/(\d+)#', $t['key']['href'] ?? '', $m)) {
+                    $list[] = ['tree' => (int) $m[1], 'spec' => (int) $m[2], 'name' => $t['name'] ?? null];
+                }
+            }
+
+            return $list ?: null;
+        }) ?? [];
+        $mine = collect($index)->firstWhere('spec', $specId);
+        if (! $mine) {
+            return [];
+        }
+        $specs = collect($index)->where('tree', $mine['tree'])->sortBy('spec')->values();
+
+        return $specs->map(function ($sp) use ($api, $region) {
+            $def = \Illuminate\Support\Facades\Cache::remember("bnet:tt:{$region}:{$sp['tree']}:{$sp['spec']}", 604800, function () use ($api, $sp) {
+                $r = $api->get("/data/wow/talent-tree/{$sp['tree']}/playable-specialization/{$sp['spec']}", 'static');
+
+                return $r['data'] ?: null;
+            });
+            $nodes = array_map(fn ($n) => [
+                'id' => $n['id'],
+                'row' => $n['display_row'] ?? 1,
+                'col' => $n['display_col'] ?? 1,
+                'max' => count($n['ranks'] ?? []) ?: 1,
+                'unlocks' => $n['unlocks'] ?? [],
+                'talentId' => Arr::get($n, 'ranks.0.tooltip.talent.id'),
+                'name' => Arr::get($n, 'ranks.0.tooltip.talent.name'),
+                'spellId' => Arr::get($n, 'ranks.0.tooltip.spell_tooltip.spell.id'),
+                'descs' => array_map(fn ($r) => Arr::get($r, 'tooltip.spell_tooltip.description'), $n['ranks'] ?? []),
+            ], $def['spec_talent_nodes'] ?? []);
+
+            return ['id' => $sp['spec'], 'name' => $def['playable_specialization']['name'] ?? $sp['name'], 'nodes' => $nodes];
+        })->filter(fn ($sp) => $sp['nodes'])->values()->all();
     }
 }

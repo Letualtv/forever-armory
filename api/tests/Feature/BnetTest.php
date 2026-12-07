@@ -26,6 +26,8 @@ class BnetTest extends TestCase
             'eu.api.blizzard.com/profile/wow/character/letual-earthshock/character-media*' => Http::response($fx('character-media')),
             'eu.api.blizzard.com/profile/wow/character/letual-earthshock*' => Http::response($fx('perfil')),
             'eu.api.blizzard.com/data/wow/guild/los-ford-mondeo/roster*' => Http::response($fx('roster')),
+            'eu.api.blizzard.com/data/wow/talent-tree/index*' => Http::response($fx('tree-index')),
+            'eu.api.blizzard.com/data/wow/talent-tree/1082/playable-specialization/375*' => Http::response($fx('tree-1082-375')),
             'eu.api.blizzard.com/*' => Http::response(['code' => 404], 404),
             'www.wowhead.com/forever/item=279930*' => Http::response('<wowhead><item id="279930"><name><![CDATA[Saltseer\'s Helm]]></name><level>42</level><icon displayId="1">inv_helmet_15</icon></item></wowhead>'),
             'www.wowhead.com/*' => Http::response('<wowhead><item><level>30</level><icon>inv_misc_questionmark</icon></item></wowhead>'),
@@ -44,7 +46,11 @@ class BnetTest extends TestCase
             ->assertJsonPath('snapshot.gear.1.info.icon', 'inv_helmet_15')
             ->assertJsonPath('snapshot.skills.0.name', 'Peletería')
             ->assertJsonPath('snapshot.reputation.0.label', 'Neutral');
-        $this->assertNotEmpty($r->json('snapshot.talentsApi.specs.0.talents'));
+        $this->assertSame('Combate elemental', $r->json('snapshot.talentsApi.specs.0.name'));
+        $this->assertSame(31, $r->json('snapshot.talentsApi.specs.0.points'));
+        $nodes = collect($r->json('snapshot.talentsApi.specs.0.nodes'));
+        $this->assertSame(16, $nodes->count());
+        $this->assertSame(3, $nodes->firstWhere('name', 'Convección')['rank']);
         $this->assertNotNull($r->json('character.avgItemLevel'));
         $this->assertSame(1, BnetCharacter::count());
 

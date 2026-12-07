@@ -346,24 +346,46 @@
     return `<div class="tree" style="width:${w}px;height:${h}px"><svg width="${w}" height="${h}" aria-hidden="true">${lines}</svg>${html}</div>`;
   }
 
+  // Árbol clásico (filas y columnas de la API de Blizzard)
+  function gridTree(sp, si) {
+    const step = 60; const pad = 30;
+    const nodes = sp.nodes || [];
+    const rows = Math.max(...nodes.map((n) => n.row), 1);
+    const cols = Math.max(4, ...nodes.map((n) => n.col));
+    const pos = (n) => ({ x: (n.col - 1) * step + pad, y: (n.row - 1) * step + pad });
+    const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+    const w = (cols - 1) * step + pad * 2; const h = (rows - 1) * step + pad * 2;
+    const lines = nodes.flatMap((n) => arr(n.unlocks).filter((id) => byId[id]).map((id) => {
+      const a = pos(n); const b = pos(byId[id]);
+      return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="${n.rank && byId[id].rank ? 'on' : ''}"/>`;
+    })).join('');
+    const html = nodes.map((n, ni) => {
+      const p = pos(n);
+      return `<button class="node ${n.rank ? 'on' : ''} ${n.rank && n.rank >= n.max ? 'max' : ''}" style="left:${p.x}px;top:${p.y}px"
+        data-atal="${si}:${ni}" aria-label="${esc(n.name || 'Talento')}, ${n.rank} de ${n.max}">
+        ${n.icon ? `<img src="${icon(n.icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+        <span class="rk num">${n.rank}/${n.max}</span>
+      </button>`;
+    }).join('');
+    return `<div class="tree" style="width:${w}px;height:${h}px;margin:0 auto"><svg width="${w}" height="${h}" aria-hidden="true">${lines}</svg>${html}</div>`;
+  }
+
   function talentsPanel(d) {
     const t = d.talents;
     const open = state.tab === 'talents' ? 'on' : '';
     if (!arr(t?.trees).length) {
       const api = d.talentsApi;
-      if (api?.specs?.length) {
-        const specs = api.specs.filter((sp) => sp.points > 0);
-        const sum = `<div class="frame"><h2 class="title">${esc(api.spec || 'Talentos')}<span class="right num">${specs.reduce((a, b) => a + b.points, 0)}</span></h2>
-          <div class="split num">${specs.map((sp) => `<span><b>${sp.points}</b> ${esc(sp.name)}</span>`).join('')}</div></div>`;
-        state.apiTalents = specs;
-        return `<section class="panel ${open}" data-panel="talents" role="tabpanel">${sum}${specs.map((sp, si) => `<div class="frame">
-          <h2 class="title">${esc(sp.name)}<span class="right num">${sp.points}</span></h2>
-          ${sp.talents.map((tl, ti) => `<button class="row" data-atal="${si}:${ti}">
-            <span class="slot" style="--q:#ffd100">${tl.icon ? `<img src="${icon(tl.icon)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
-            <span class="txt"><span class="nm" style="color:var(--parchment)">${esc(tl.name)}</span><span class="kd">${esc(tl.desc || '')}</span></span>
-            <span class="il num">${tl.rank}</span>
-          </button>`).join('')}
-        </div>`).join('')}</section>`;
+      if (api?.specs?.some((sp) => sp.nodes?.length)) {
+        state.apiTalents = api.specs;
+        const total = api.specs.reduce((a2, b2) => a2 + (b2.points || 0), 0);
+        const sum = `<div class="frame"><h2 class="title">${esc(api.spec || 'Talentos')}<span class="right num">${total}</span></h2>
+          <div class="split num">${api.specs.map((sp) => `<span><b>${sp.points || 0}</b> ${esc(sp.name)}</span>`).join('')}</div></div>`;
+        const order = api.specs.map((sp, i) => [sp, i]).sort((x, y) => (y[0].points || 0) - (x[0].points || 0));
+        return `<section class="panel ${open}" data-panel="talents" role="tabpanel">${sum}${order.map(([sp, si]) => `<div class="frame">
+          <h2 class="title">${esc(sp.name)}<span class="right num">${sp.points || 0}</span></h2>
+          <div class="tree-scroll">${gridTree(sp, si)}</div>
+        </div>`).join('')}
+        <p class="hint" style="text-align:center">Toca un talento para ver qué hace.</p></section>`;
       }
       return `<section class="panel ${open}" data-panel="talents" role="tabpanel"><p class="state">Sin datos de talentos.</p></section>`;
     }
@@ -922,10 +944,11 @@
     const at = e.target.closest('[data-atal]');
     if (at) {
       const [si, ti] = at.dataset.atal.split(':').map(Number);
-      const tl = state.apiTalents?.[si]?.talents?.[ti];
+      const sp = state.apiTalents?.[si];
+      const tl = sp?.nodes?.[ti] || sp?.talents?.[ti];
       if (tl) {
         openSheet(`<div class="tt">
-          <div class="tt-head">${tl.icon ? `<span class="slot" style="--q:#ffd100"><img src="${icon(tl.icon)}" alt=""></span>` : ''}<div><div class="tt-name">${esc(tl.name)}</div><div class="faint">Rango ${tl.rank}</div></div></div>
+          <div class="tt-head">${tl.icon ? `<span class="slot" style="--q:#ffd100"><img src="${icon(tl.icon)}" alt=""></span>` : ''}<div><div class="tt-name">${esc(tl.name)}</div><div class="faint">Rango ${tl.rank}${tl.max ? ` / ${tl.max}` : ''}</div></div></div>
           <p class="tt-desc">${esc(tl.desc || '')}</p>
           ${tl.spellId ? `<div class="actions"><a class="btn ghost" href="https://www.wowhead.com/forever/es/spell=${tl.spellId}" target="_blank" rel="noopener">Ver en Wowhead</a></div>` : ''}
         </div>`, true);
