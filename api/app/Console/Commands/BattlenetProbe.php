@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 // Prueba qué devuelve la API de Battle.net para un personaje de Forever.
 class BattlenetProbe extends Command
 {
-    protected $signature = 'armory:bnet-probe {names* : "Nombre Apellido" de cada personaje} {--region=eu}';
+    protected $signature = 'armory:bnet-probe {names* : "Nombre Apellido" de cada personaje} {--region=eu} {--raw= : Vuelca en JSON completo estos sub-endpoints separados por comas} {--path= : Vuelca una ruta cualquiera (namespace profile)} {--ns=profile}';
 
     protected $description = 'Comprueba los endpoints de perfil de Forever para uno o varios personajes';
 
@@ -22,6 +22,26 @@ class BattlenetProbe extends Command
             $this->error('Faltan BNET_CLIENT_ID / BNET_CLIENT_SECRET en .env');
 
             return self::FAILURE;
+        }
+
+        if ($path = $this->option('path')) {
+            $r = $bnet->get($path, $this->option('ns'));
+            $this->line("HTTP {$r['status']}");
+            $this->line(json_encode($r['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+
+            return self::SUCCESS;
+        }
+        if ($raw = $this->option('raw')) {
+            foreach ($this->argument('names') as $name) {
+                foreach (explode(',', $raw) as $sub) {
+                    $sub = trim($sub) === 'perfil' ? '' : trim($sub);
+                    $r = $bnet->character(Battlenet::slug($name), $sub);
+                    $this->line("### {$name} /{$sub} HTTP {$r['status']}");
+                    $this->line(json_encode($r['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                }
+            }
+
+            return self::SUCCESS;
         }
 
         foreach ($this->argument('names') as $name) {

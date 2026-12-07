@@ -10,6 +10,9 @@ on:
       region:
         description: 'Región'
         default: 'eu'
+      extra:
+        description: 'Opciones extra (p. ej. --raw=equipment,specializations o --path=/data/wow/... --ns=static)'
+        default: ''
 
 jobs:
   probe:
@@ -20,9 +23,10 @@ jobs:
       SSH_KEY: ${{ secrets.SSH_KEY }}
       NAMES: ${{ inputs.names }}
       REGION: ${{ inputs.region }}
+      EXTRA: ${{ inputs.extra }}
     steps:
       - run: |
           mkdir -p ~/.ssh && printf '%s\n' "$SSH_KEY" > ~/.ssh/k && chmod 600 ~/.ssh/k
           ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
           ARGS=$(echo "$NAMES" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$' | sed "s/'//g; s/.*/'&'/" | tr '\n' ' ')
-          ssh -i ~/.ssh/k "$SSH_USER@$SSH_HOST" "cd /var/www/forever-armory && U=\$(id -u forever >/dev/null 2>&1 && echo forever || echo www-data) && runuser -u \$U -- php artisan armory:bnet-probe $ARGS --region=$REGION"
+          ssh -i ~/.ssh/k "$SSH_USER@$SSH_HOST" "cd /var/www/forever-armory && U=\$(id -u forever >/dev/null 2>&1 && echo forever || echo www-data) && runuser -u \$U -- php artisan armory:bnet-probe $ARGS --region=$REGION $EXTRA"
