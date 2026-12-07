@@ -20,4 +20,11 @@ return [
 
     // Si el PNG no está en local, se redirige a esta CDN por nombre de icono (vacío = 404)
     'icons_cdn' => env('ARMORY_ICONS_CDN', 'https://wow.zamimg.com/images/wow/icons/large'),
+
+    // API de Battle.net (Forever): credenciales de cliente
+    'bnet' => [
+        'id' => env('BNET_CLIENT_ID'),
+        'secret' => env('BNET_CLIENT_SECRET'),
+        'region' => env('BNET_REGION', 'eu'),
+    ],
 ];

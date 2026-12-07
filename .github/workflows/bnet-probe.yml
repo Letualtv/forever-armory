@@ -1,0 +1,28 @@
+name: Battle.net probe
+
+# Prueba la API de Battle.net en el servidor para unos personajes de Forever.
+on:
+  workflow_dispatch:
+    inputs:
+      names:
+        description: 'Personajes separados por comas ("Nombre Apellido")'
+        default: 'Letual Earthshock, Nipego Nicuro'
+      region:
+        description: 'Región'
+        default: 'eu'
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      SSH_KEY: ${{ secrets.SSH_KEY }}
+      NAMES: ${{ inputs.names }}
+      REGION: ${{ inputs.region }}
+    steps:
+      - run: |
+          mkdir -p ~/.ssh && printf '%s\n' "$SSH_KEY" > ~/.ssh/k && chmod 600 ~/.ssh/k
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+          ARGS=$(echo "$NAMES" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$' | sed "s/'//g; s/.*/'&'/" | tr '\n' ' ')
+          ssh -i ~/.ssh/k "$SSH_USER@$SSH_HOST" "cd /var/www/forever-armory && U=\$(id -u forever >/dev/null 2>&1 && echo forever || echo www-data) && runuser -u \$U -- php artisan armory:bnet-probe $ARGS --region=$REGION"

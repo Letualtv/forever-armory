@@ -32,6 +32,8 @@ jobs:
       SSH_HOST: ${{ secrets.SSH_HOST }}
       SSH_USER: ${{ secrets.SSH_USER }}
       SSH_KEY: ${{ secrets.SSH_KEY }}
+      BNET_CLIENT_ID: ${{ secrets.BNET_CLIENT_ID }}
+      BNET_CLIENT_SECRET: ${{ secrets.BNET_CLIENT_SECRET }}
       DEPLOY_PATH: /var/www/forever-armory
     steps:
       - name: Comprobar secrets
@@ -71,4 +73,5 @@ jobs:
             --exclude .env --exclude storage --exclude 'bootstrap/cache/*.php' \
             --exclude database/database.sqlite --exclude tests --exclude phpunit.xml \
             api/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"
-          $SSH "$SSH_USER@$SSH_HOST" "bash $DEPLOY_PATH/deploy/remote.sh"
+          printf 'BNET_CLIENT_ID=%s\nBNET_CLIENT_SECRET=%s\n' "$BNET_CLIENT_ID" "$BNET_CLIENT_SECRET" \
+            | $SSH "$SSH_USER@$SSH_HOST" "bash $DEPLOY_PATH/deploy/remote.sh"

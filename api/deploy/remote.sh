@@ -11,6 +11,15 @@ if [ ! -f .env ]; then
 fi
 [ -f database/database.sqlite ] || touch database/database.sqlite
 
+# Credenciales de Battle.net: llegan por la entrada estándar (KEY=valor por línea) desde el despliegue
+if [ ! -t 0 ]; then
+  while IFS='=' read -r k v; do
+    case "$k" in BNET_CLIENT_ID|BNET_CLIENT_SECRET) ;; *) continue ;; esac
+    [ -n "$v" ] || continue
+    if grep -q "^$k=" .env; then sed -i "s|^$k=.*|$k=$v|" .env; else echo "$k=$v" >> .env; fi
+  done
+fi
+
 php artisan migrate --force
 php artisan optimize:clear >/dev/null
 php artisan config:cache
