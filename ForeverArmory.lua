@@ -11,6 +11,11 @@ local isSecret = _G.issecretvalue
 local db                      -- ForeverArmoryDB, se asigna en ADDON_LOADED
 local function secret(v) return isSecret and isSecret(v) or false end
 
+-- Valor normal o nil si el juego lo ha protegido (en instancias algunos datos de unidades son "secretos")
+local function clean(v) if v == nil or secret(v) then return nil end return v end
+local function GUIDOf(unit) return clean(UnitGUID(unit)) end
+local function NameOf(unit) return clean((UnitName(unit))) end
+
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cffc5ad7fForever Armory|r: " .. msg)
 end
@@ -33,10 +38,12 @@ end
 local function SlugForUnit(unit)
   if not unit or not UnitExists(unit) or not UnitIsPlayer(unit) then return nil end
   local first, second = UnitFullName(unit)
+  first, second = clean(first), clean(second)
   if not second or second == "" then
     local _, s2 = UnitName(unit)
-    second = s2
+    second = clean(s2)
   end
+  if not first or not second then return nil end
   return Slug(first, second)
 end
 
@@ -128,10 +135,10 @@ local function AverageItemLevel(unit)
   local total, n = 0, 0
   for slot = 1, 18 do
     if slot ~= 4 then         -- la camisa no cuenta (igual que en la web)
-      local link = GetInventoryItemLink(unit, slot)
+      local link = clean(GetInventoryItemLink(unit, slot))
       if link then
-        local il = C_Item and C_Item.GetDetailedItemLevelInfo and C_Item.GetDetailedItemLevelInfo(link)
-        if not il then il = select(4, GetItemInfo(link)) end
+        local il = clean(C_Item and C_Item.GetDetailedItemLevelInfo and C_Item.GetDetailedItemLevelInfo(link))
+        if not il then il = clean((select(4, GetItemInfo(link)))) end
         if il and il > 0 then total = total + il; n = n + 1 end
       end
     end
@@ -141,9 +148,10 @@ local function AverageItemLevel(unit)
 end
 
 local function SpecName(unit)
-  local className = UnitClass(unit)
+  local className = clean((UnitClass(unit)))
   local function ok(name)
-    return name and name ~= "" and name ~= className and not (issecretvalue and issecretvalue(name)) and name or nil
+    name = clean(name)
+    return name and name ~= "" and name ~= className and name or nil
   end
   local isPlayer = UnitIsUnit(unit, "player")
   -- 1) Especializaciones modernas
@@ -192,8 +200,8 @@ local function OnTooltipUnit(tt)
   if tt ~= GameTooltip or InCombatLockdown() then return end
   local _, unit = tt:GetUnit()
   if not unit or secret(unit) or not UnitIsPlayer(unit) then return end
-  local guid = UnitGUID(unit)
-  if not guid or secret(guid) then return end
+  local guid = GUIDOf(unit)
+  if not guid then return end
   if UnitIsUnit(unit, "player") then
     local v = AverageItemLevel("player")
     if v then AddLine(tt, v, SpecName("player")) end
@@ -286,7 +294,7 @@ end
 -- Aviso en el chat cuando un compañero ha mejorado su equipo o tiene una banda nueva desde la última vez
 local announced = {}
 local function CheckChanges(who, row)
-  if not db or announced[who] or who == UnitName("player") then return end
+  if not db or announced[who] or who == NameOf("player") then return end
   db.seen = db.seen or {}
   local before = db.seen[who]
   local locks = {}
@@ -333,7 +341,7 @@ local function OnAddonMessage(text, sender)
   local who = ShortName(sender)
   local kind, a, b, c, d, e = strsplit("\t", text or "")
   if kind == "Q" then
-    if who ~= UnitName("player") then C_Timer.After(math.random() * 4, function() Broadcast(true) end) end
+    if who ~= NameOf("player") then C_Timer.After(math.random() * 4, function() Broadcast(true) end) end
     return
   end
   local row = guildData[who] or { locks = {} }
@@ -391,7 +399,7 @@ local function PostGroupLinks()
   else for i = 1, GetNumSubgroupMembers() do units[#units + 1] = "party" .. i end end
   local seen, n = {}, 0
   for _, unit in ipairs(units) do
-    local name = UnitExists(unit) and UnitName(unit)
+    local name = UnitExists(unit) and NameOf(unit)
     local slug = name and not seen[name] and SlugForUnit(unit)
     if slug then
       seen[name] = true
@@ -471,7 +479,7 @@ local function MakeWindow()
     "Para pegarlo en Discord o en el navegador.")
   Row("Copiar enlace de mi objetivo", function()
     if not UnitIsPlayer("target") then return Print("Selecciona a un jugador.") end
-    Select(UnitName("target") or "Objetivo", UrlFor(SlugForUnit("target")))
+    Select(NameOf("target") or "Objetivo", UrlFor(SlugForUnit("target")))
   end, "La ficha del jugador que tienes seleccionado.")
   Section("HERMANDAD")
   Row("Ver bloqueos y quién está libre", function() win.ToggleGuild() end,
@@ -505,8 +513,9 @@ local function MakeWindow()
           b:SetSize(272, 22)
           self.groupButtons[shown] = b
         end
-        local name = UnitName(unit)
+        local name = NameOf(unit)
         local _, cls = UnitClass(unit)
+        cls = clean(cls)
         local c = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
         b:SetPoint("TOP", 0, self.groupY - (shown - 1) * 25)
         b:SetText(c and ("|c" .. c.colorStr .. (name or "?") .. "|r") or (name or "?"))
@@ -670,9 +679,9 @@ f:SetScript("OnEvent", function(_, event, arg, arg2, arg3, arg4)
     UpdateCharacterLabel()
   elseif event == "GROUP_ROSTER_UPDATE" then
     if win and win:IsShown() then win:RefreshGroup() end
-  elseif event == "INSPECT_READY" and arg and arg == pendingGUID then
+  elseif event == "INSPECT_READY" and clean(arg) and arg == pendingGUID then
     pendingGUID = nil
-    local unit = (UnitGUID("mouseover") == arg and "mouseover") or (UnitGUID("target") == arg and "target") or nil
+    local unit = (GUIDOf("mouseover") == arg and "mouseover") or (GUIDOf("target") == arg and "target") or nil
     if unit then
       local v = AverageItemLevel(unit)
       if v then
@@ -681,7 +690,8 @@ f:SetScript("OnEvent", function(_, event, arg, arg2, arg3, arg4)
         UpdateInspectLabel(v)
         if GameTooltip:IsShown() then
           local _, ttUnit = GameTooltip:GetUnit()
-          if ttUnit and UnitGUID(ttUnit) == arg then AddLine(GameTooltip, v, spec) end
+          ttUnit = clean(ttUnit)
+          if ttUnit and GUIDOf(ttUnit) == arg then AddLine(GameTooltip, v, spec) end
         end
       end
     end
@@ -704,7 +714,7 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     local unit = UnitIsPlayer("target") and "target" or "player"
     local sid = UnitIsUnit(unit, "player") and GetSpecialization and GetSpecialization() and GetSpecializationInfo and GetSpecializationInfo(GetSpecialization())
       or (GetInspectSpecialization and GetInspectSpecialization(unit))
-    Print(string.format("Especialización de %s: %s (id %s, ramas %s)", UnitName(unit) or "?", tostring(SpecName(unit)),
+    Print(string.format("Especialización de %s: %s (id %s, ramas %s)", NameOf(unit) or "?", tostring(SpecName(unit)),
       tostring(sid), tostring(GetNumTalentTabs and GetNumTalentTabs(unit ~= "player") or "-")))
   elseif cmd == "grupo" then
     PostGroupLinks()
@@ -718,7 +728,7 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     win:Show(); win.ToggleGuild()
   elseif cmd == "objetivo" then
     local slug = SlugForUnit("target")
-    ShowLink((UnitName("target") or "Objetivo") .. " en Forever Armory", UrlFor(slug))
+    ShowLink((NameOf("target") or "Objetivo") .. " en Forever Armory", UrlFor(slug))
   elseif cmd == "ocultar" or cmd == "minimapa" or cmd == "mostrar" then
     db.minimap.hide = (cmd == "ocultar") or (cmd == "minimapa" and not db.minimap.hide)
     PlaceButton()
