@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ArmoryController;
 use App\Http\Controllers\BnetController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\IconController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\OwnerController;
@@ -15,6 +16,8 @@ Route::middleware(['throttle:uploads', DecompressRequest::class])->group(functio
     Route::post('/snapshots', [SnapshotController::class, 'store']);
     Route::post('/owner/rotate-link', [OwnerController::class, 'rotateLink']);
 });
+
+Route::get('/health', HealthController::class)->middleware('throttle:30,1');
 
 Route::middleware('throttle:public')->group(function () {
     Route::get('/a/{publicId}', [ArmoryController::class, 'index']);

@@ -91,4 +91,14 @@ class BnetTest extends TestCase
         $this->assertCount(17, $deadmines['bosses'][0]['members']);
         $this->assertSame('Sima Ígnea', $inst->first()['name']);
     }
+
+    public function test_estado_y_refresco(): void
+    {
+        $this->getJson('/api/health')->assertOk()->assertJsonPath('ok', true);
+
+        $this->getJson('/api/c/eu/letual-earthshock')->assertOk();
+        BnetCharacter::query()->update(['fetched_at' => time() - 86400, 'viewed_at' => time()]);
+        $this->artisan('armory:refresh')->expectsOutputToContain('Fichas refrescadas: 1')->assertSuccessful();
+        $this->assertGreaterThan(time() - 60, BnetCharacter::first()->fetched_at);
+    }
 }

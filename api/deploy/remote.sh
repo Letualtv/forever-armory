@@ -28,6 +28,13 @@ php artisan route:cache
 # Usuario del pool PHP propio (forever) si existe; si no, www-data
 APP_USER=$(id -u forever >/dev/null 2>&1 && echo forever || echo www-data)
 chown -R "$APP_USER:$APP_USER" storage bootstrap/cache database
+# Tareas programadas de Laravel (refresco nocturno): una línea de cron para el usuario de la app
+CRON_LINE="* * * * * cd $(pwd) && php artisan schedule:run >> /dev/null 2>&1"
+if ! crontab -u "$APP_USER" -l 2>/dev/null | grep -qF "artisan schedule:run"; then
+  (crontab -u "$APP_USER" -l 2>/dev/null; echo "$CRON_LINE") | crontab -u "$APP_USER" -
+  echo "Cron de Laravel instalado para $APP_USER"
+fi
+
 # OPcache guarda el PHP compilado: recarga suave de PHP-FPM para servir el código nuevo
 systemctl reload php8.2-fpm 2>/dev/null || true
 
