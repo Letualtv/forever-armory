@@ -1,6 +1,6 @@
 // Service worker de Forever Armory: la app funciona sin conexión con los últimos datos vistos.
-const CACHE = 'fa-v34';
-const SHELL = ['/app/app.css', '/app/app.js', '/app/icon.svg', '/app/icons/mark.svg', '/app/fonts/cinzel-latin-700-normal.woff2', '/app/fonts/metamorphous-latin-400-normal.woff2'];
+const CACHE = 'fa-v35';
+const SHELL = ['/app/app.css', '/app/app.js', '/app/qrcode.js', '/app/icon.svg', '/app/icons/mark.svg', '/app/fonts/cinzel-latin-700-normal.woff2', '/app/fonts/metamorphous-latin-400-normal.woff2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

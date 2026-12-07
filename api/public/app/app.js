@@ -1161,20 +1161,36 @@
   const installDismissed = () => { try { return localStorage.getItem('fa-install') === 'no'; } catch { return false; } };
 
   const isMobile = () => matchMedia('(pointer: coarse)').matches;
+  // QR (qrcode-generator, MIT) en SVG para pasar la web del ordenador al móvil
+  function qrSvg(text) {
+    if (typeof qrcode !== 'function') return '';
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    return q.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+  }
   function installCard(where = 'home') {
     if (standalone() || installDismissed()) return '';
     // En una ficha solo si es uno de tus personajes guardados
     if (where === 'char' && !(state.current && isFav(state.current))) return '';
+    const close = '<button class="x" data-install-no aria-label="No mostrar más">✕</button>';
+    // Ordenador: casi nadie la instala ahí; se ofrece llevarla al móvil con un QR
+    if (!isMobile()) {
+      const qr = qrSvg(location.origin + location.pathname);
+      if (!qr) return '';
+      return `<div class="install frame qr">
+        <div class="qr-code" aria-hidden="true">${qr}</div>
+        <div class="txt"><b>Llévala en tu móvil</b><span>Escanea el código con la cámara y añádela a la pantalla de inicio: tu personaje y tu hermandad siempre a mano.</span></div>
+        ${close}
+      </div>`;
+    }
     if (!installEvent && !isIOS) return '';
-    const title = isMobile() ? 'Guárdala en tu móvil' : 'Instálala en tu ordenador';
     const text = isIOS
       ? 'Toca <b class="ios-share" aria-label="Compartir"></b> y luego «Añadir a pantalla de inicio». Tu personaje y tu hermandad, a un toque.'
       : 'Se abre como una app, sin navegador: tu personaje y tu hermandad siempre a mano.';
     return `<div class="install frame">
       <img src="/app/icons/icon-192.png" alt="" width="44" height="44">
-      <div class="txt"><b>${title}</b><span>${text}</span></div>
+      <div class="txt"><b>Guárdala en tu móvil</b><span>${text}</span></div>
       ${isIOS ? '' : '<button class="btn" data-install>Instalar</button>'}
-      <button class="x" data-install-no aria-label="No mostrar más">✕</button>
+      ${close}
     </div>`;
   }
 
