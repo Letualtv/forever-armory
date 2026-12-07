@@ -129,7 +129,7 @@ end
 -- ---------- Nivel de objeto en el tooltip ----------
 local ilvlCache = {}          -- guid -> { value, time }
 local CACHE_TTL = 600
-local pendingGUID, lastInspect = nil, 0
+local pendingGUID, pendingUnit, lastInspect = nil, nil, 0
 
 local function AverageItemLevel(unit)
   local total, n = 0, 0
@@ -430,7 +430,7 @@ end
 local win
 local function MakeWindow()
   win = CreateFrame("Frame", "ForeverArmoryFrame", UIParent, "BackdropTemplate")
-  win:SetSize(300, 336)
+  win:SetSize(300, 240)
   win:SetPoint("CENTER")
   win:SetFrameStrata("DIALOG")
   win:SetMovable(true); win:EnableMouse(true); win:RegisterForDrag("LeftButton")
@@ -482,10 +482,16 @@ local function MakeWindow()
   box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); win:Hide() end)
   box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
   copy:Hide()
+  local function Resize()
+    local rows = win.groupRows or 0
+    local h = 156 + (rows > 0 and rows * 60 or 22) + (copy:IsShown() and 50 or 6)
+    win:SetHeight(h)
+  end
+  win.Resize = Resize
   local function Select(text, url)
     if not url then return Print("No se ha podido saber el nombre y apellido de " .. text .. ".") end
     label:SetText(text)
-    copy:Show()
+    copy:Show(); Resize()
     box:SetText(url); box:SetFocus(); box:HighlightText()
   end
 
@@ -502,6 +508,9 @@ local function MakeWindow()
     b:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
     local l = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     l:SetPoint("TOP", b, "BOTTOM", 0, -3); l:SetText(text)
+    local font = l:GetFont()
+    if font then l:SetFont(font, 9, "") end
+    l:SetWidth(56); l:SetWordWrap(false)
     Tip(b, text, tipText)
     b:SetScript("OnClick", fn)
     x = x + 56
@@ -571,11 +580,29 @@ local function MakeWindow()
     local total = #units
     gTitle:SetText(total > 0 and string.format("GRUPO · %d", total + 1) or "GRUPO")
     gEmpty:SetShown(shown == 0)
+    self.groupRows = math.ceil(shown / 5)
+    Resize()
+    -- Inspecciona en orden a los que aún no tienen nivel de objeto (fuera de combate)
+    self.tried = self.tried or {}
+    if not InCombatLockdown() and (not pendingGUID or GetTime() - lastInspect > 3) and not (InspectFrame and InspectFrame:IsShown()) then
+      for _, unit in ipairs(units) do
+        local guid = GUIDOf(unit)
+        if guid and not ilvlCache[guid] and (self.tried[guid] or 0) < 2 and CanInspect(unit) and UnitIsConnected(unit) and CheckInteractDistance(unit, 1) then
+          if GetTime() - lastInspect > 1.5 then
+            pendingGUID, pendingUnit, lastInspect = guid, unit, GetTime()
+            self.tried[guid] = (self.tried[guid] or 0) + 1
+            NotifyInspect(unit)
+          end
+          C_Timer.After(1.7, function() if self:IsShown() then self:RefreshGroup() end end)
+          break
+        end
+      end
+    end
   end
 
   -- Panel lateral: bloqueos con barras y quién está libre
   local gp = CreateFrame("Frame", nil, win, "BackdropTemplate")
-  gp:SetSize(300, 336); gp:SetPoint("TOPLEFT", win, "TOPRIGHT", 6, 0)
+  gp:SetSize(300, 340); gp:SetPoint("TOPLEFT", win, "TOPRIGHT", 6, 0)
   Panel(gp)
   local gt = gp:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   gt:SetPoint("TOPLEFT", 14, -14); gt:SetText("Bandas de la semana"); gt:SetTextColor(0.89, 0.81, 0.64)
@@ -698,6 +725,7 @@ local function MakeWindow()
   end
 
   win:SetScript("OnShow", function(self)
+    copy:Hide()
     RefreshHeader()
     self:RefreshGroup()
   end)
@@ -818,13 +846,16 @@ f:SetScript("OnEvent", function(_, event, arg, arg2, arg3, arg4)
     if win and win:IsShown() then win:RefreshGroup() end
   elseif event == "INSPECT_READY" and clean(arg) and arg == pendingGUID then
     pendingGUID = nil
-    local unit = (GUIDOf("mouseover") == arg and "mouseover") or (GUIDOf("target") == arg and "target") or nil
+    local unit = (pendingUnit and GUIDOf(pendingUnit) == arg and pendingUnit)
+      or (GUIDOf("mouseover") == arg and "mouseover") or (GUIDOf("target") == arg and "target") or nil
+    pendingUnit = nil
     if unit then
       local v = AverageItemLevel(unit)
       if v then
         local spec = SpecName(unit)
         ilvlCache[arg] = { value = v, spec = spec, time = GetTime() }
         UpdateInspectLabel(v)
+        if win and win:IsShown() then win:RefreshGroup() end
         if GameTooltip:IsShown() then
           local _, ttUnit = GameTooltip:GetUnit()
           ttUnit = clean(ttUnit)
