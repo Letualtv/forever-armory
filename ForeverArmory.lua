@@ -24,7 +24,9 @@ end
 local function Slug(first, surname)
   if not first or first == "" or not surname or surname == "" then return nil end
   if secret(first) or secret(surname) then return nil end
-  return (first .. "-" .. surname):lower():gsub("%s+", "-")
+  -- gsub devuelve también el número de cambios: los paréntesis se quedan solo con el texto
+  local slug = (first .. "-" .. surname):lower():gsub("%s+", "-")
+  return slug
 end
 
 local function SlugForUnit(unit)
