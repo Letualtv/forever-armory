@@ -33,7 +33,12 @@ class BnetController extends Controller
         $c->forceFill(['viewed_at' => time()])->saveQuietly();
         $data = $this->withAddonData($c->data ?? []);
 
-        return response()->json(['character' => $c->summary(), 'snapshot' => $data]);
+        $history = \Illuminate\Support\Facades\DB::table('bnet_history')->where('bnet_character_id', $c->id)
+            ->where('day', '>=', date('Y-m-d', strtotime('-180 days')))->orderBy('day')
+            ->get(['day', 'item_level', 'level'])
+            ->map(fn ($h) => ['d' => $h->day, 'il' => $h->item_level !== null ? (float) $h->item_level : null, 'lv' => $h->level]);
+
+        return response()->json(['character' => $c->summary(), 'snapshot' => $data, 'history' => $history]);
     }
 
     // Busca en la base de datos y, si no está o está viejo, lo trae de Battle.net
@@ -124,6 +129,22 @@ class BnetController extends Controller
                 'avgItemLevel' => $k?->avg_item_level !== null ? (float) $k->avg_item_level : null,
             ];
         })->sortBy([['rankIndex', 'asc'], ['level', 'desc'], ['name', 'asc']])->values();
+
+        // Para el ranking: trae en segundo plano a unos pocos miembros que aún no tenemos
+        $missing = $members->filter(fn ($m) => ($m['level'] ?? 0) >= 10 && $m['avgItemLevel'] === null && ! $known->has($m['slug']))
+            ->pluck('slug')->take(8)->values()->all();
+        if ($missing && RateLimiter::attempt("bnet-guildfill:{$region}:{$slug}", 1, fn () => true, 600)) {
+            dispatch(function () use ($region, $missing) {
+                foreach ($missing as $s) {
+                    try {
+                        app(BnetImporter::class)->import($region, $s);
+                    } catch (\Throwable $e) {
+                        // personaje sin ficha pública: se ignora
+                    }
+                    usleep(200000);
+                }
+            })->afterResponse();
+        }
 
         return response()->json([
             'guild' => ['name' => $roster['guild']['name'] ?? $slug, 'slug' => $slug, 'region' => $region,

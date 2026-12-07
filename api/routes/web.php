@@ -75,6 +75,10 @@ Route::get('/c/{region}/{slug}', function (string $region, string $slug) use ($p
     return $page($c, url("/c/{$region}/{$slug}"));
 })->where('region', '[a-zA-Z]{2}');
 
+// Comparar dos personajes: /vs/eu/letual-earthshock/otro-apellido
+Route::get('/vs/{region}/{a}/{b}', fn (string $region, string $a, string $b) => $page(null, url("/vs/{$region}/{$a}/{$b}")))
+    ->where('region', '[a-zA-Z]{2}');
+
 Route::get('/g/{region}/{slug}', fn (string $region, string $slug) => $page(null, url("/g/{$region}/{$slug}")))
     ->where('region', '[a-zA-Z]{2}');
 

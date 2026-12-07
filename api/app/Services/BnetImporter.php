@@ -99,6 +99,12 @@ class BnetImporter
             'fetched_at' => time(),
         ])->save();
 
+        // Un punto al día para la evolución (el último del día manda)
+        \Illuminate\Support\Facades\DB::table('bnet_history')->upsert(
+            [['bnet_character_id' => $c->id, 'day' => date('Y-m-d'), 'item_level' => $avg, 'level' => $data['level']]],
+            ['bnet_character_id', 'day'], ['item_level', 'level'],
+        );
+
         return $c;
     }
 

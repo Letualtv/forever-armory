@@ -8,6 +8,8 @@
   // Ficha automática de Battle.net: /c/eu/letual-earthshock
   const bnetPath = location.pathname.match(/^\/c\/([a-z]{2})\/([^/]+)/i);
   const bnetUrl = (region, slug) => `/c/${region}/${slug}`;
+  // Comparar: /vs/eu/letual-earthshock/otro-apellido
+  const vsPath = location.pathname.match(/^\/vs\/([a-z]{2})\/([^/]+)\/([^/]+)/i);
   const $ = (sel, el = document) => el.querySelector(sel);
   const app = $('#app');
 
@@ -44,7 +46,7 @@
   // Enlaces a Wowhead Forever en el idioma del cliente
   const WH_LANG = { esES: 'es', esMX: 'es', deDE: 'de', frFR: 'fr', itIT: 'it', ptBR: 'pt', ruRU: 'ru', koKR: 'ko', zhCN: 'cn', zhTW: 'cn' };
   const wowhead = (type, id) => {
-    const lang = WH_LANG[state.data?.client?.locale];
+    const lang = WH_LANG[state.data?.client?.locale] || 'es';
     return `https://www.wowhead.com/forever/${lang ? `${lang}/` : ''}${type}=${encodeURIComponent(id)}`;
   };
 
@@ -119,6 +121,7 @@
       <a class="brand" href="/" aria-label="Forever Armory, inicio"><img src="/app/icons/mark.svg" alt="" width="28" height="28"><span>Forever Armory</span></a>
       <button class="iconbtn" data-open="search" aria-label="Buscar personajes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
       ${c.source === 'bnet' ? `<button class="iconbtn fav-btn ${isFav(c) ? 'on' : ''}" data-fav aria-pressed="${isFav(c)}" aria-label="${isFav(c) ? 'Quitar de mis personajes' : 'Guardar en mis personajes'}"><svg viewBox="0 0 24 24" fill="${isFav(c) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>` : ''}
+      ${c.source === 'bnet' ? '<button class="iconbtn" data-compare aria-label="Comparar con otro personaje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v18M16 3v18M3 8h5M16 16h5"/></svg></button>' : ''}
       <button class="iconbtn" data-share-char aria-label="Compartir el personaje como imagen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
     </div>
     <header class="hero ${c.media?.['main-raw'] ? 'has-render' : ''}" style="--class:${color}">
@@ -194,8 +197,39 @@
         <div style="--v:#4ade80"><dt>Vida</dt><dd class="num">${fmt(d.stats?.health)}</dd></div>
         <div style="--v:${POWER_COLOR[d.stats?.powerType] || 'var(--parchment)'}"><dt>${esc(POWER[d.stats?.powerType] || 'Poder')}</dt><dd class="num">${fmt(d.stats?.power)}</dd></div>
       </dl>
+      ${historyHtml()}
       ${groups || '<p class="state">Sin equipo.</p>'}
     </section>`;
+  }
+
+  // Evolución del nivel de objeto (un punto por día que se ha actualizado la ficha)
+  function historyHtml() {
+    if (state.current?.source !== 'bnet') return '';
+    const pts = arr(state.history).filter((h) => h.il > 0);
+    if (pts.length < 2) {
+      return '<div class="frame"><h2 class="title">Evolución</h2><p class="hint">La gráfica del nivel de objeto aparece cuando la ficha tiene datos de al menos dos días.</p></div>';
+    }
+    const W = 320, H = 110, P = 6;
+    const vals = pts.map((h) => h.il);
+    let min = Math.min(...vals), max = Math.max(...vals);
+    if (max - min < 4) { const m = (max + min) / 2; min = m - 2; max = m + 2; }
+    const t0 = Date.parse(pts[0].d), t1 = Date.parse(pts[pts.length - 1].d) || t0 + 1;
+    const x = (h) => P + ((Date.parse(h.d) - t0) / Math.max(1, t1 - t0)) * (W - 2 * P);
+    const y = (v) => H - P - ((v - min) / (max - min)) * (H - 2 * P);
+    const line = pts.map((h, i) => `${i ? 'L' : 'M'}${x(h).toFixed(1)},${y(h.il).toFixed(1)}`).join(' ');
+    const area = `${line} L${x(pts[pts.length - 1]).toFixed(1)},${H} L${x(pts[0]).toFixed(1)},${H} Z`;
+    const first = pts[0], last = pts[pts.length - 1];
+    const diff = last.il - first.il;
+    const dt = (d) => new Date(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+    return `<div class="frame hist">
+      <h2 class="title">Evolución<span class="right num ${diff > 0 ? 'up' : ''}">${diff > 0 ? '+' : ''}${fmt(diff, 1)}</span></h2>
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Nivel de objeto de ${fmt(first.il, 1)} el ${dt(first.d)} a ${fmt(last.il, 1)} el ${dt(last.d)}">
+        <path d="${area}" fill="var(--sand)" opacity=".12"/>
+        <path d="${line}" fill="none" stroke="var(--sand)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+        <circle cx="${x(last).toFixed(1)}" cy="${y(last.il).toFixed(1)}" r="3.5" fill="var(--sand)"/>
+      </svg>
+      <div class="hist-axis"><span>${dt(first.d)} · <b class="num">${fmt(first.il, 1)}</b></span><span>${dt(last.d)} · <b class="num">${fmt(last.il, 1)}</b></span></div>
+    </div>`;
   }
 
   const SLOT_LABELS = new Set(['Cabeza', 'Cuello', 'Hombro', 'Hombros', 'Espalda', 'Pecho', 'Camisa', 'Tabardo', 'Muñeca', 'Muñecas', 'Manos', 'Cintura', 'Piernas', 'Pies', 'Dedo', 'Abalorio', 'Una mano', 'Dos manos', 'Mano principal', 'Mano secundaria', 'Sostener con la mano izquierda', 'A distancia', 'Reliquia']);
@@ -466,6 +500,17 @@
       ${pending.length ? `<h3 class="rank">Le falta a</h3>${pending.map((m) => line(m, 0)).join('')}` : ''}`);
   }
 
+  function rankingHtml(g, row) {
+    const list = g.members.filter((m) => (m.level ?? 0) >= 10)
+      .sort((a, b) => (b.avgItemLevel ?? -1) - (a.avgItemLevel ?? -1) || (b.level ?? 0) - (a.level ?? 0) || a.name.localeCompare(b.name, 'es'));
+    const pending = list.filter((m) => m.avgItemLevel == null).length;
+    return `<div class="frame">
+      <h2 class="title">Nivel de objeto<span class="right num">${fmt(list.length)}</span></h2>
+      ${list.map((m, i) => `<div class="rk"><span class="pos num">${m.avgItemLevel != null ? i + 1 : ''}</span>${row(m)}</div>`).join('')}
+      ${pending ? `<p class="hint">${fmt(pending)} sin datos todavía: se van cargando solos cada vez que alguien abre la hermandad.</p>` : ''}
+    </div>`;
+  }
+
   function guildPanel() {
     const open = state.tab === 'guild' ? 'on' : '';
     const g = state.guild;
@@ -496,10 +541,10 @@
       };
       const view = state.guildView || 'members';
       const seg = `<div class="filters seg" role="group" aria-label="Vista de la hermandad">
-        ${[['members', 'Miembros'], ['progress', 'Progreso']].map(([k, l]) => `<button class="filter" data-gview="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}
+        ${[['members', 'Miembros'], ['ranking', 'Ranking'], ['progress', 'Progreso']].map(([k, l]) => `<button class="filter" data-gview="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}
       </div>`;
       return `<section class="panel ${open}" data-panel="guild" role="tabpanel">${seg}
-        ${view === 'progress' ? progressHtml(g) : `<div class="frame">
+        ${view === 'progress' ? progressHtml(g) : view === 'ranking' ? rankingHtml(g, row) : `<div class="frame">
         <h2 class="title">${esc(g.guild.name)}<span class="right num">${fmt(g.guild.members)}</span></h2>
         ${ranks.map((r) => `<h3 class="rank">${esc(r.name)}</h3>${r.members.map(row).join('')}`).join('')}
       </div>`}</section>`;
@@ -583,7 +628,75 @@
     if (focus) setTimeout(() => input.focus(), 250);
   }
 
+  function compareSheet() {
+    const c = state.current;
+    state.compareFrom = `${c.region}/${c.slug}`;
+    openSheet(`<h2 class="sheet-title">Comparar a ${esc(c.name)} con…</h2>
+      <input class="search-input" type="search" placeholder="Nombre y apellido" autocomplete="off" aria-label="Personaje para comparar">
+      <div class="search-results"></div>`);
+    bindSearch(sheet);
+  }
+
+  async function loadCompare(region, a, b) {
+    const [A, B] = await Promise.all([a, b].map((sl) => getJson(`/api/c/${encodeURIComponent(region)}/${encodeURIComponent(sl)}`)));
+    document.body.classList.remove('has-char');
+    $('#tabs').hidden = true;
+    document.title = `${A.character.name} vs ${B.character.name} · Forever Armory`;
+    const col = (r) => {
+      const c = r.character;
+      const cc = CLASS_COLORS[c.class?.file] || 'var(--parchment)';
+      return `<a class="vs-who" href="${bnetUrl(region, c.slug)}" style="--class:${cc}">
+        ${portrait(c.class?.file, c.level, c.media?.avatar)}
+        <b>${esc(c.name)}</b><span>Nivel ${esc(c.level)} · <span style="color:${cc}">${esc(c.class?.name || '')}</span></span>
+        ${c.spec ? `<span>${esc(c.spec)}</span>` : ''}
+      </a>`;
+    };
+    const ga = A.snapshot.gear || {}, gb = B.snapshot.gear || {};
+    const ilA = avgItemLevel(ga), ilB = avgItemLevel(gb);
+    const cmp = (x, y) => (x == null || y == null || x === y ? ['', ''] : x > y ? ['win', 'lose'] : ['lose', 'win']);
+    const num = (label, x, y, d = 0, suf = '') => {
+      if (x == null && y == null) return '';
+      const [ca, cb] = cmp(x, y);
+      return `<div class="vs-row"><span class="num ${ca}">${fmt(x, d)}${x != null ? suf : ''}</span><span class="lbl">${esc(label)}</span><span class="num ${cb}">${fmt(y, d)}${y != null ? suf : ''}</span></div>`;
+    };
+    const item = (i, slot, side) => (i
+      ? `<span class="vs-it ${side}" style="--q:var(--q${i.quality ?? 1})">${slotHtml(i, slot, { small: true }).replace('<button', '<span').replace('</button>', '</span>')}<span class="nm">${esc(i.name)}</span></span>`
+      : `<span class="vs-it ${side} none">—</span>`);
+    const slots = [1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18];
+    const gear = slots.filter((sl) => ga[sl] || gb[sl]).map((sl) => {
+      const x = ga[sl]?.itemLevel || null, y = gb[sl]?.itemLevel || null;
+      const [ca, cb] = cmp(x, y);
+      return `<div class="vs-gear">${item(ga[sl], sl, 'l')}<span class="vs-mid"><span class="num ${ca}">${x ?? '—'}</span><small>${esc(SLOT[sl])}</small><span class="num ${cb}">${y ?? '—'}</span></span>${item(gb[sl], sl, 'r')}</div>`;
+    }).join('');
+    const sa = A.snapshot.stats || {}, sb = B.snapshot.stats || {};
+    const mx = (o) => (o && typeof o === 'object' ? Math.max(0, ...Object.values(o).filter((v) => typeof v === 'number')) : o ?? null);
+    const prim = [['STR', 'Fuerza'], ['AGI', 'Agilidad'], ['STA', 'Aguante'], ['INT', 'Intelecto'], ['SPI', 'Espíritu']];
+    app.innerHTML = `<div class="appbar">
+        <a class="brand" href="/" aria-label="Forever Armory, inicio"><img src="/app/icons/mark.svg" alt="" width="28" height="28"><span>Forever Armory</span></a>
+      </div>
+      <section class="vs">
+        <div class="vs-head">${col(A)}<span class="vs-x">VS</span>${col(B)}</div>
+        <div class="frame"><h2 class="title">Resumen</h2>
+          ${num('Nivel de objeto', ilA, ilB, 1)}
+          ${num('Vida', sa.health, sb.health)}
+          ${num('Armadura', sa.armor?.total, sb.armor?.total)}
+        </div>
+        <div class="frame"><h2 class="title">Equipo</h2>${gear || '<p class="hint">Sin equipo.</p>'}</div>
+        <div class="frame"><h2 class="title">Atributos</h2>${prim.map(([k, l]) => num(l, sa.primary?.[k]?.total, sb.primary?.[k]?.total)).join('')}</div>
+        <div class="frame"><h2 class="title">Combate</h2>
+          ${num('Poder de ataque', sa.attackPower, sb.attackPower)}
+          ${num('Crítico', sa.crit, sb.crit, 2, ' %')}
+          ${num('Golpe', sa.hit, sb.hit, 2, ' %')}
+          ${num('Poder con hechizos', mx(sa.spellPower), mx(sb.spellPower))}
+          ${num('Crítico con hechizos', mx(sa.spellCrit), mx(sb.spellCrit), 2, ' %')}
+          ${num('Esquivar', sa.dodge, sb.dodge, 2, ' %')}
+        </div>
+        <div class="actions" style="max-width:20rem;margin:1rem auto"><a class="btn ghost" href="/vs/${region}/${b}/${a}">Intercambiar</a><a class="btn" href="${bnetUrl(region, a)}">Volver a la ficha</a></div>
+      </section>${footer()}`;
+  }
+
   function searchSheet() {
+    state.compareFrom = null;
     openSheet(`<h2 class="sheet-title">Buscar personajes</h2>
       <input class="search-input" type="search" placeholder="Nombre o hermandad" autocomplete="off" aria-label="Nombre o hermandad">
       <div class="search-results"></div>`);
@@ -628,6 +741,7 @@
     state.viewing = { type: 'bnet', region, slug };
     state.data = res.snapshot;
     state.current = res.character;
+    state.history = res.history || [];
     state.tab = location.hash === '#hermandad' && res.character.guild ? 'guild' : 'gear';
     refreshFav(res.character);
     state.guild = res.character.guild?.slug ? null : { none: true };
@@ -1081,6 +1195,7 @@
     if (e.target.closest('[data-open="chars"]')) return charsSheet();
     if (e.target.closest('[data-open="search"]')) return searchSheet();
     if (e.target.closest('[data-share-char]')) return shareCharacter();
+    if (e.target.closest('[data-compare]')) return compareSheet();
     if (e.target.closest('[data-fav]')) return toggleFav();
     const mk = e.target.closest('[data-main]');
     if (mk) { store.set('fa-main', mk.dataset.main); return home(); }
@@ -1089,7 +1204,14 @@
     const si = e.target.closest('[data-share-item]');
     if (si) return shareItem(si.dataset.shareItem);
     const bn = e.target.closest('[data-bnet]');
-    if (bn) { location.href = `/c/${bn.dataset.bnet}`; return; }
+    if (bn) {
+      if (state.compareFrom) {
+        const [rg, other] = bn.dataset.bnet.split('/');
+        location.href = `/vs/${rg}/${state.compareFrom.split('/')[1]}/${other}`;
+        return;
+      }
+      location.href = `/c/${bn.dataset.bnet}`; return;
+    }
     const at = e.target.closest('[data-atal]');
     if (at) {
       const [si, ti] = at.dataset.atal.split(':').map(Number);
@@ -1193,6 +1315,12 @@
   }
 
   async function start() {
+    if (vsPath) {
+      try { await loadCompare(vsPath[1].toLowerCase(), decodeURIComponent(vsPath[2]).toLowerCase(), decodeURIComponent(vsPath[3]).toLowerCase()); } catch {
+        showState('No se pueden comparar', 'Uno de los dos personajes no existe o no tiene nivel 10.');
+      }
+      return;
+    }
     if (bnetPath) {
       try { await loadBnet(bnetPath[1].toLowerCase(), decodeURIComponent(bnetPath[2]).toLowerCase()); } catch (err) {
         showState(err.status === 404 ? 'Personaje no encontrado' : 'Sin conexión', err.status === 404

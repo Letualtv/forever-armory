@@ -54,6 +54,10 @@ class BnetTest extends TestCase
         $this->assertSame(3, $nodes->firstWhere('name', 'Convección')['rank']);
         $this->assertNotNull($r->json('character.avgItemLevel'));
         $this->assertSame(1, BnetCharacter::count());
+        // Un punto de evolución por día
+        $this->assertCount(1, $r->json('history'));
+        $this->assertSame($r->json('character.avgItemLevel'), $r->json('history.0.il'));
+        $this->get('/vs/eu/letual-earthshock/otro-apellido')->assertOk();
 
         // La segunda visita sale de la base de datos
         $before = Http::recorded()->count();
