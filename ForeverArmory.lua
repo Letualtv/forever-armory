@@ -903,13 +903,33 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
   elseif cmd == "hermandad" then
     ShowGuildLink()
   elseif cmd == "spec" then
-    local unit = UnitIsPlayer("target") and "target" or "player"
-    local idx = GetSpec and GetSpec()
-    local info = idx and GetSpecInfo and { GetSpecInfo(idx) } or {}
-    Print(string.format("%s: %s | índice %s, id %s (%s), PlayerUtil %s, inspección %s, C_SpecializationInfo %s",
-      NameOf(unit) or "?", tostring(SpecName(unit)), tostring(idx), tostring(info[1]), tostring(info[2]),
-      tostring(PlayerUtil and PlayerUtil.GetCurrentSpecID and select(2, pcall(PlayerUtil.GetCurrentSpecID))),
-      tostring(GetInspectSpec and GetInspectSpec(unit)), tostring(C_SpecializationInfo ~= nil)))
+    -- Diagnóstico del sistema de talentos de este cliente
+    if not (C_ClassTalents and C_Traits) then return Print("Sin C_ClassTalents/C_Traits.") end
+    local cfgID = C_ClassTalents.GetActiveConfigID and C_ClassTalents.GetActiveConfigID()
+    local cfg = cfgID and C_Traits.GetConfigInfo(cfgID)
+    Print(string.format("config %s, árboles %s", tostring(cfgID), cfg and cfg.treeIDs and table.concat(cfg.treeIDs, ",") or "-"))
+    if not cfg or not cfg.treeIDs then return end
+    local bySub, total = {}, 0
+    for _, treeID in ipairs(cfg.treeIDs) do
+      for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID) or {}) do
+        local n = C_Traits.GetNodeInfo(cfgID, nodeID)
+        if n and (n.ranksPurchased or 0) > 0 then
+          total = total + n.ranksPurchased
+          local key = tostring(n.subTreeID or "-") .. "/" .. tostring(n.posX and math.floor(n.posX / 3000) or "?")
+          bySub[key] = (bySub[key] or 0) + n.ranksPurchased
+        end
+      end
+    end
+    local parts = {}
+    for k, v in pairs(bySub) do parts[#parts + 1] = k .. "=" .. v end
+    Print("puntos " .. total .. " · subárbol/columna: " .. table.concat(parts, "  "))
+    if C_Traits.GetSubTreeInfo then
+      for k in pairs(bySub) do
+        local sub = tonumber(k:match("^(%d+)/"))
+        local info = sub and C_Traits.GetSubTreeInfo(cfgID, sub)
+        if info then Print("subárbol " .. sub .. ": " .. tostring(info.name)) end
+      end
+    end
   elseif cmd == "grupo" then
     PostGroupLinks()
   elseif cmd == "libres" then
