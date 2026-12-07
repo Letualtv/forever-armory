@@ -350,9 +350,12 @@
   function gridTree(sp, si) {
     const step = 60; const pad = 30;
     const nodes = sp.nodes || [];
-    const rows = Math.max(...nodes.map((n) => n.row), 1);
-    const cols = Math.max(4, ...nodes.map((n) => n.col));
-    const pos = (n) => ({ x: (n.col - 1) * step + pad, y: (n.row - 1) * step + pad });
+    // Cada rama trae columnas de la rejilla de toda la clase: se normalizan a 4 columnas
+    const minCol = Math.min(...nodes.map((n) => n.col));
+    const minRow = Math.min(...nodes.map((n) => n.row));
+    const rows = Math.max(...nodes.map((n) => n.row - minRow + 1), 1);
+    const cols = Math.max(4, ...nodes.map((n) => n.col - minCol + 1));
+    const pos = (n) => ({ x: (n.col - minCol) * step + pad, y: (n.row - minRow) * step + pad });
     const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
     const w = (cols - 1) * step + pad * 2; const h = (rows - 1) * step + pad * 2;
     const lines = nodes.flatMap((n) => arr(n.unlocks).filter((id) => byId[id]).map((id) => {
