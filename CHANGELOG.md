@@ -2,6 +2,10 @@
 
 ## v0.4.0
 - Bloqueos de banda de la hermandad: cada miembro con el addon comparte sus bloqueos de la semana y su nivel de objeto (botón en la ventana o /farm bloqueos).
+- Quién está libre en cada banda (en el panel de bloqueos y con /farm libres [banda]).
+- Aviso en el chat cuando un compañero sube de nivel de objeto o entra en una banda nueva.
+- Botón y /farm grupo para pegar en el chat del grupo el enlace de cada miembro.
+- Especialización en el tooltip junto al nivel de objeto.
 - Nivel de objeto en tu ficha de personaje, en la de inspeccionar y en la ventana del addon.
 
 ## v0.3.0

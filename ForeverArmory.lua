@@ -8,6 +8,7 @@ local BASE = "https://armory.bahiga.es"
 local REGIONS = { [1] = "us", [2] = "kr", [3] = "eu", [4] = "tw" }
 
 local isSecret = _G.issecretvalue
+local db                      -- ForeverArmoryDB, se asigna en ADDON_LOADED
 local function secret(v) return isSecret and isSecret(v) or false end
 
 local function Print(msg)
@@ -139,8 +140,24 @@ local function AverageItemLevel(unit)
   return total / n
 end
 
-local function AddLine(tt, value)
+local function SpecName(unit)
+  local id
+  if UnitIsUnit(unit, "player") then
+    if GetSpecialization and GetSpecializationInfo then
+      local i = GetSpecialization(); id = i and GetSpecializationInfo(i)
+    end
+  elseif GetInspectSpecialization then
+    id = GetInspectSpecialization(unit)
+  end
+  if id and id > 0 and GetSpecializationInfoByID then
+    local _, name = GetSpecializationInfoByID(id)
+    return name
+  end
+end
+
+local function AddLine(tt, value, spec)
   tt:AddDoubleLine("Nivel de objeto", string.format("%.1f", value), 0.77, 0.68, 0.5, 1, 1, 1)
+  if spec then tt:AddDoubleLine("Especialización", spec, 0.77, 0.68, 0.5, 1, 1, 1) end
   tt:Show()
 end
 
@@ -152,12 +169,12 @@ local function OnTooltipUnit(tt)
   if not guid or secret(guid) then return end
   if UnitIsUnit(unit, "player") then
     local v = AverageItemLevel("player")
-    if v then AddLine(tt, v) end
+    if v then AddLine(tt, v, SpecName("player")) end
     return
   end
   local hit = ilvlCache[guid]
   if hit and GetTime() - hit.time < CACHE_TTL then
-    AddLine(tt, hit.value)
+    AddLine(tt, hit.value, hit.spec)
     return
   end
   -- Inspección: solo fuera de combate, sin la ventana de inspeccionar abierta y como mucho cada 1,5 s
@@ -239,6 +256,52 @@ local function Broadcast(force)
   end
 end
 
+-- Aviso en el chat cuando un compañero ha mejorado su equipo o tiene una banda nueva desde la última vez
+local announced = {}
+local function CheckChanges(who, row)
+  if not db or announced[who] or who == UnitName("player") then return end
+  db.seen = db.seen or {}
+  local before = db.seen[who]
+  local locks = {}
+  for _, l in ipairs(row.locks or {}) do locks[#locks + 1] = l.name .. " " .. l.diff end
+  table.sort(locks)
+  local now = { ilvl = row.ilvl or 0, locks = table.concat(locks, ", ") }
+  db.seen[who] = now
+  if not before then return end
+  local parts = {}
+  if now.ilvl >= (before.ilvl or 0) + 1 then parts[#parts + 1] = string.format("nivel de objeto %.1f (antes %.1f)", now.ilvl, before.ilvl or 0) end
+  if now.locks ~= "" and now.locks ~= (before.locks or "") then parts[#parts + 1] = "bandas: " .. now.locks end
+  if #parts > 0 then
+    announced[who] = true
+    Print("|cffffffff" .. who .. "|r · " .. table.concat(parts, " · "))
+  end
+end
+
+-- Quién no tiene bloqueo en cada banda que alguien de la hermandad ya ha pisado esta semana
+local function FreeLines(filter)
+  local now, raids, out = time(), {}, {}
+  for _, row in pairs(guildData) do
+    for _, l in ipairs(row.locks or {}) do
+      if l.reset > now then raids[l.name] = true end
+    end
+  end
+  if filter and filter ~= "" then raids = { [filter] = true } end
+  for raid in pairs(raids) do
+    local free = {}
+    for name, row in pairs(guildData) do
+      local locked = false
+      for _, l in ipairs(row.locks or {}) do
+        if l.reset > now and l.name:lower():find(raid:lower(), 1, true) then locked = true end
+      end
+      if not locked then free[#free + 1] = name end
+    end
+    table.sort(free)
+    out[#out + 1] = string.format("|cffc5ad7f%s|r libres: %s", raid, #free > 0 and table.concat(free, ", ") or "nadie")
+  end
+  table.sort(out)
+  return out
+end
+
 local function OnAddonMessage(text, sender)
   local who = ShortName(sender)
   local kind, a, b, c, d, e = strsplit("\t", text or "")
@@ -255,6 +318,8 @@ local function OnAddonMessage(text, sender)
   elseif kind == "L" then
     row.locks[#row.locks + 1] = { name = a, diff = b, done = tonumber(c) or 0, total = tonumber(d) or 0, reset = tonumber(e) or 0 }
   end
+  -- Se revisa un poco después, cuando ya han llegado todos sus bloqueos
+  if kind == "I" then C_Timer.After(5, function() if guildData[who] then CheckChanges(who, guildData[who]) end end) end
   if refreshGuildPanel then refreshGuildPanel() end
 end
 
@@ -276,17 +341,45 @@ local function GuildLines()
     end
     if not any then lines[#lines + 1] = "   |cff7f7f7fSin bloqueos esta semana|r" end
   end
+  if #lines > 0 then
+    local free = FreeLines()
+    if #free > 0 then
+      table.insert(lines, 1, "")
+      for i = #free, 1, -1 do table.insert(lines, 1, free[i]) end
+    end
+  end
   if #lines == 0 then
     lines[1] = "|cff9d9d9dNadie de tu hermandad ha respondido todavía. Solo aparecen quienes tienen el addon.|r"
   end
   return table.concat(lines, "\n")
 end
 
+-- Pega en el chat de grupo o banda el enlace de cada miembro (uno por línea, con pausa para no saturar)
+local function PostGroupLinks()
+  if not IsInGroup() then return Print("No estás en grupo.") end
+  local channel = IsInRaid() and "RAID" or "PARTY"
+  if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and not IsInGroup(LE_PARTY_CATEGORY_HOME) then channel = "INSTANCE_CHAT" end
+  local units = { "player" }
+  if IsInRaid() then for i = 1, GetNumGroupMembers() do units[#units + 1] = "raid" .. i end
+  else for i = 1, GetNumSubgroupMembers() do units[#units + 1] = "party" .. i end end
+  local seen, n = {}, 0
+  for _, unit in ipairs(units) do
+    local name = UnitExists(unit) and UnitName(unit)
+    local slug = name and not seen[name] and SlugForUnit(unit)
+    if slug then
+      seen[name] = true
+      n = n + 1
+      local line = name .. ": " .. UrlFor(slug)
+      C_Timer.After(n * 0.4, function() SendChatMessage(line, channel) end)
+    end
+  end
+end
+
 -- ---------- Ventana: tu ficha, hermandad, objetivo y grupo ----------
 local win
 local function MakeWindow()
   win = CreateFrame("Frame", "ForeverArmoryFrame", UIParent, "BackdropTemplate")
-  win:SetSize(300, 420)
+  win:SetSize(300, 450)
   win:SetPoint("CENTER")
   win:SetFrameStrata("DIALOG")
   win:SetMovable(true); win:EnableMouse(true); win:RegisterForDrag("LeftButton")
@@ -340,6 +433,7 @@ local function MakeWindow()
     Select("Tu hermandad", UrlFor(SlugForUnit("player"), "#hermandad"))
   end)
   Row("Bloqueos de la hermandad", function() win.ToggleGuild() end)
+  Row("Enlaces del grupo al chat", PostGroupLinks)
   Row("Mi objetivo", function()
     if not UnitIsPlayer("target") then return Print("Selecciona a un jugador.") end
     Select(UnitName("target") or "Objetivo", UrlFor(SlugForUnit("target")))
@@ -384,7 +478,7 @@ local function MakeWindow()
 
   -- Panel lateral con los bloqueos de la hermandad
   local gp = CreateFrame("Frame", nil, win, "BackdropTemplate")
-  gp:SetSize(300, 420); gp:SetPoint("TOPLEFT", win, "TOPRIGHT", 6, 0)
+  gp:SetSize(300, 450); gp:SetPoint("TOPLEFT", win, "TOPRIGHT", 6, 0)
   gp:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
   gp:SetBackdropColor(0.08, 0.066, 0.05, 0.97)
   gp:SetBackdropBorderColor(0.77, 0.68, 0.5, 0.45)
@@ -429,7 +523,6 @@ local function ToggleWindow()
 end
 
 -- ---------- Botón del minimapa ----------
-local db
 local button = CreateFrame("Button", "ForeverArmoryMinimapButton", Minimap)
 button:SetSize(31, 31)
 button:SetFrameStrata("MEDIUM")
@@ -527,11 +620,12 @@ f:SetScript("OnEvent", function(_, event, arg, arg2, arg3, arg4)
     if unit then
       local v = AverageItemLevel(unit)
       if v then
-        ilvlCache[arg] = { value = v, time = GetTime() }
+        local spec = SpecName(unit)
+        ilvlCache[arg] = { value = v, spec = spec, time = GetTime() }
         UpdateInspectLabel(v)
         if GameTooltip:IsShown() then
           local _, ttUnit = GameTooltip:GetUnit()
-          if ttUnit and UnitGUID(ttUnit) == arg then AddLine(GameTooltip, v) end
+          if ttUnit and UnitGUID(ttUnit) == arg then AddLine(GameTooltip, v, spec) end
         end
       end
     end
@@ -550,6 +644,13 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     ShowMyLink()
   elseif cmd == "hermandad" then
     ShowGuildLink()
+  elseif cmd == "grupo" then
+    PostGroupLinks()
+  elseif cmd == "libres" then
+    local raid = (msg or ""):match("^%S+%s+(.-)%s*$")
+    local lines = FreeLines(raid)
+    if #lines == 0 then Print("Sin datos todavía. Abre /farm bloqueos para pedirlos a la hermandad.") end
+    for _, l in ipairs(lines) do Print(l) end
   elseif cmd == "bloqueos" then
     if not win then MakeWindow() end
     win:Show(); win.ToggleGuild()
@@ -561,7 +662,7 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     PlaceButton()
     Print(db.minimap.hide and "Botón del minimapa oculto. /farm mostrar para volver a verlo." or "Botón del minimapa visible.")
   elseif cmd == "ayuda" or cmd == "help" then
-    Print("/farm: ventana · /farm ficha · /farm hermandad · /farm objetivo · /farm bloqueos · /farm Nombre Apellido · /farm ocultar | mostrar")
+    Print("/farm: ventana · /farm ficha · /farm hermandad · /farm objetivo · /farm bloqueos · /farm libres [banda] · /farm grupo · /farm Nombre Apellido · /farm ocultar | mostrar")
   else
     -- /farm Nombre Apellido: enlace de cualquier personaje
     local full = (msg or ""):match("^%s*(.-)%s*$")
