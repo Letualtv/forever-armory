@@ -121,7 +121,7 @@
       <button class="iconbtn" data-share-char aria-label="Compartir el personaje como imagen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
     </div>
     <header class="hero ${c.media?.['main-raw'] ? 'has-render' : ''}" style="--class:${color}">
-      ${c.media?.['main-raw'] ? `<img class="render" src="${media(c.media['main-raw'])}" alt="" onerror="this.closest('.hero').classList.remove('has-render');this.remove()">` : ''}
+      ${c.media?.['main-raw'] ? `<div class="render"><img src="${media(c.media['main-raw'])}" alt="" onerror="this.closest('.hero').classList.remove('has-render');this.parentNode.remove()"></div>` : ''}
       <button class="who" data-open="chars" ${many ? 'aria-haspopup="dialog" aria-label="Cambiar de personaje"' : 'disabled'}>
         ${portrait(c.class?.file, c.level, c.media?.avatar)}
         <span class="id">

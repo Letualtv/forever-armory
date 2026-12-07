@@ -444,11 +444,16 @@ a.mem { text-decoration: none; color: inherit; }
 .hero .render { display: none; }
 .hero.has-render { padding-top: 0; }
 .hero.has-render .render {
-  display: block; width: 100%; height: clamp(17rem, 78vw, 24rem); object-fit: cover; object-position: 50% 18%;
-  margin: -0.25rem 0 -3.5rem;
-  -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
-          mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
-  filter: drop-shadow(0 0 30px color-mix(in srgb, var(--class, #c5ad7f) 25%, transparent));
+  display: block; position: relative; width: 100%; height: clamp(19rem, 86vw, 26rem); overflow: hidden;
+  margin: -0.5rem 0 -3rem;
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
+}
+/* El render de Blizzard es 1600x1200 con el personaje pequeño en el centro: se amplía */
+.hero.has-render .render img {
+  position: absolute; left: 50%; top: 50%; height: 175%; width: auto; max-width: none;
+  transform: translate(-50%, -47%);
+  filter: drop-shadow(0 0 30px color-mix(in srgb, var(--class, #c5ad7f) 30%, transparent));
 }
 .hero.has-render .pframe { display: none; }
 .hero .lvl-inline { display: none; }
