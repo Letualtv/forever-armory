@@ -589,7 +589,7 @@
   }
 
   function searchHtml(results, q) {
-    if (!q || q.length < 2) return '<p class="hint" style="text-align:center">Escribe el nombre y el apellido del personaje, por ejemplo «Letual Earthshock», o el nombre de una hermandad.</p>';
+    if (!q || q.length < 2) return '';
     const own = ownMatches(q);
     const ownKeys = new Set(own.map((p) => `${p.name}|${p.realm}`));
     const others = results.filter((r) => !ownKeys.has(`${r.name}|${r.realm}`));
