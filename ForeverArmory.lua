@@ -12,6 +12,7 @@ local db                      -- ForeverArmoryDB, se asigna en ADDON_LOADED
 local function secret(v) return isSecret and isSecret(v) or false end
 
 -- Valor normal o nil si el juego lo ha protegido (en instancias algunos datos de unidades son "secretos")
+local L = ForeverArmoryL
 local function clean(v) if v == nil or secret(v) then return nil end return v end
 local function GUIDOf(unit) return clean(UnitGUID(unit)) end
 local function NameOf(unit) return clean((UnitName(unit))) end
@@ -60,7 +61,7 @@ end
 
 -- ---------- Ventana para copiar enlaces ----------
 StaticPopupDialogs["FOREVER_ARMORY_LINK"] = {
-  text = "%s\n|cff9d9d9dCtrl+C para copiar|r",
+  text = "%s\n|cff9d9d9d" .. L(L("Ctrl+C para copiar")) .. "|r",
   button1 = CLOSE or "Cerrar",
   hasEditBox = true,
   editBoxWidth = 340,
@@ -75,7 +76,7 @@ StaticPopupDialogs["FOREVER_ARMORY_LINK"] = {
 
 local function ShowLink(title, url)
   if not url then
-    Print("No se ha podido saber el nombre y apellido de ese personaje.")
+    Print(L("No se ha podido saber el nombre y apellido de ese personaje."))
     return
   end
   StaticPopup_Show("FOREVER_ARMORY_LINK", title, nil, url)
@@ -83,12 +84,12 @@ end
 
 local function ShowMyLink()
   local slug = SlugForUnit("player")
-  ShowLink("Tu ficha en Forever Armory", UrlFor(slug))
+  ShowLink(L("%s en Forever Armory", L("Tu ficha")), UrlFor(slug))
 end
 
 local function ShowGuildLink()
-  if not IsInGuild() then return Print("No estás en ninguna hermandad.") end
-  ShowLink("Tu hermandad en Forever Armory", UrlFor(SlugForUnit("player"), "#hermandad"))
+  if not IsInGuild() then return Print(L("No estás en ninguna hermandad.")) end
+  ShowLink(L("%s en Forever Armory", L("Tu hermandad")), UrlFor(SlugForUnit("player"), "#hermandad"))
 end
 
 -- ---------- Menú de clic derecho en jugadores ----------
@@ -119,8 +120,8 @@ if Menu and Menu.ModifyMenu then
       if not slug then return end
       root:CreateDivider()
       root:CreateTitle("Forever Armory")
-      root:CreateButton("Copiar enlace de la ficha", function()
-        ShowLink(((ctx and ctx.name and not secret(ctx.name)) and ctx.name or "Ficha") .. " en Forever Armory", UrlFor(slug))
+      root:CreateButton(L("Copiar enlace de la ficha"), function()
+        ShowLink(L("%s en Forever Armory", (ctx and ctx.name and not secret(ctx.name)) and ctx.name or L("Ficha")), UrlFor(slug))
       end)
     end)
   end
@@ -254,8 +255,8 @@ local function SpecName(unit)
 end
 
 local function AddLine(tt, value, spec)
-  tt:AddDoubleLine("Nivel de objeto", string.format("%.1f", value), 0.77, 0.68, 0.5, 1, 1, 1)
-  if spec then tt:AddDoubleLine("Especialización", spec, 0.77, 0.68, 0.5, 1, 1, 1) end
+  tt:AddDoubleLine(L("Nivel de objeto"), string.format("%.1f", value), 0.77, 0.68, 0.5, 1, 1, 1)
+  if spec then tt:AddDoubleLine(L("Especialización"), spec, 0.77, 0.68, 0.5, 1, 1, 1) end
   tt:Show()
 end
 
@@ -306,13 +307,13 @@ local function UpdateCharacterLabel()
   if not frame or not frame:IsShown() then return end
   local v = AverageItemLevel("player")
   local fs = FrameLabel(frame, "ForeverArmoryILvl")
-  if fs then fs:SetText(v and string.format("Nivel de objeto %.1f", v) or "") end
+  if fs then fs:SetText(v and L("Nivel de objeto") .. string.format(" %.1f", v) or "") end
 end
 
 local function UpdateInspectLabel(v)
   if not InspectFrame or not InspectFrame:IsShown() then return end
   local fs = FrameLabel(InspectPaperDollFrame or InspectFrame, "ForeverArmoryILvl")
-  if fs then fs:SetText(v and string.format("Nivel de objeto %.1f", v) or "") end
+  if fs then fs:SetText(v and L("Nivel de objeto") .. string.format(" %.1f", v) or "") end
 end
 
 -- ---------- Bloqueos semanales de banda de la hermandad ----------
@@ -367,8 +368,8 @@ local function CheckChanges(who, row)
   db.seen[who] = now
   if not before then return end
   local parts = {}
-  if now.ilvl >= (before.ilvl or 0) + 1 then parts[#parts + 1] = string.format("nivel de objeto %.1f (antes %.1f)", now.ilvl, before.ilvl or 0) end
-  if now.locks ~= "" and now.locks ~= (before.locks or "") then parts[#parts + 1] = "bandas: " .. now.locks end
+  if now.ilvl >= (before.ilvl or 0) + 1 then parts[#parts + 1] = L("nivel de objeto %.1f (antes %.1f)", now.ilvl, before.ilvl or 0) end
+  if now.locks ~= "" and now.locks ~= (before.locks or "") then parts[#parts + 1] = L("bandas: ") .. now.locks end
   if #parts > 0 then
     announced[who] = true
     Print("|cffffffff" .. who .. "|r · " .. table.concat(parts, " · "))
@@ -394,7 +395,7 @@ local function FreeLines(filter)
       if not locked then free[#free + 1] = name end
     end
     table.sort(free)
-    out[#out + 1] = string.format("|cffc5ad7f%s|r libres: %s", raid, #free > 0 and table.concat(free, ", ") or "nadie")
+    out[#out + 1] = string.format("|cffc5ad7f%s|r %s: %s", raid, L("libres"), #free > 0 and table.concat(free, ", ") or L("nadie"))
   end
   table.sort(out)
   return out
@@ -423,7 +424,7 @@ end
 
 -- Pega en el chat de grupo o banda el enlace de cada miembro (uno por línea, con pausa para no saturar)
 local function PostGroupLinks()
-  if not IsInGroup() then return Print("No estás en grupo.") end
+  if not IsInGroup() then return Print(L("No estás en grupo.")) end
   local channel = IsInRaid() and "RAID" or "PARTY"
   if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and not IsInGroup(LE_PARTY_CATEGORY_HOME) then channel = "INSTANCE_CHAT" end
   local units = { "player" }
@@ -521,7 +522,7 @@ local function MakeWindow()
   local il = win:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
   il:SetPoint("TOPRIGHT", -34, -16); il:SetTextColor(0.89, 0.81, 0.64)
   local ilLabel = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  ilLabel:SetPoint("TOPRIGHT", il, "BOTTOMRIGHT", 0, -1); ilLabel:SetText("nivel obj.")
+  ilLabel:SetPoint("TOPRIGHT", il, "BOTTOMRIGHT", 0, -1); ilLabel:SetText(L("nivel obj."))
 
   local function RefreshHeader()
     SetPortraitTexture(portrait, "player")
@@ -529,7 +530,7 @@ local function MakeWindow()
     name:SetText(NameOf("player") or "")
     name:SetTextColor(ClassColor(clean(cls)))
     local spec = SpecName("player")
-    sub:SetText((spec and (spec .. " · ") or "") .. "Nivel " .. (UnitLevel("player") or "?"))
+    sub:SetText((spec and (spec .. " · ") or "") .. L("Nivel %s", UnitLevel("player") or "?"))
     local v = AverageItemLevel("player")
     il:SetText(v and string.format("%.1f", v) or "—")
   end
@@ -540,7 +541,7 @@ local function MakeWindow()
   local label = copy:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   label:SetPoint("TOPLEFT", 4, 0)
   local hint = copy:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  hint:SetPoint("TOPRIGHT", -4, 0); hint:SetText("Ctrl+C para copiar")
+  hint:SetPoint("TOPRIGHT", -4, 0); hint:SetText(L("Ctrl+C para copiar"))
   local box = CreateFrame("EditBox", nil, copy, "InputBoxTemplate")
   box:SetPoint("BOTTOMLEFT", 8, 0); box:SetPoint("BOTTOMRIGHT", -4, 0); box:SetHeight(22); box:SetAutoFocus(false)
   box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); win:Hide() end)
@@ -553,7 +554,7 @@ local function MakeWindow()
   end
   win.Resize = Resize
   local function Select(text, url)
-    if not url then return Print("No se ha podido saber el nombre y apellido de " .. text .. ".") end
+    if not url then return Print(L("No se ha podido saber el nombre y apellido de %s.", text)) end
     label:SetText(text)
     copy:Show(); Resize()
     box:SetText(url); box:SetFocus(); box:HighlightText()
@@ -580,25 +581,25 @@ local function MakeWindow()
     x = x + 56
     return b
   end
-  Tile("Interface\\Icons\\INV_Misc_Book_09", "Ficha", "Copiar el enlace de tu ficha.",
-    function() Select("Tu ficha", UrlFor(SlugForUnit("player"))) end)
-  Tile("Interface\\Icons\\Ability_Hunter_SniperShot", "Objetivo", "Copiar la ficha del jugador seleccionado.", function()
-    if not UnitIsPlayer("target") then return Print("Selecciona a un jugador.") end
-    Select(NameOf("target") or "Objetivo", UrlFor(SlugForUnit("target")))
+  Tile("Interface\\Icons\\INV_Misc_Book_09", L("Ficha"), L("Copiar el enlace de tu ficha."),
+    function() Select(L("Tu ficha"), UrlFor(SlugForUnit("player"))) end)
+  Tile("Interface\\Icons\\Ability_Hunter_SniperShot", L("Objetivo"), L("Copiar la ficha del jugador seleccionado."), function()
+    if not UnitIsPlayer("target") then return Print(L("Selecciona a un jugador.")) end
+    Select(NameOf("target") or L("Objetivo"), UrlFor(SlugForUnit("target")))
   end)
-  Tile("Interface\\Icons\\INV_Shirt_GuildTabard_01", "Hermandad", "Copiar el enlace de tu hermandad: miembros, ranking y progreso.", function()
-    if not IsInGuild() then return Print("No estás en ninguna hermandad.") end
-    Select("Tu hermandad", UrlFor(SlugForUnit("player"), "#hermandad"))
+  Tile("Interface\\Icons\\INV_Shirt_GuildTabard_01", L("Hermandad"), L("Copiar el enlace de tu hermandad: miembros, ranking y progreso."), function()
+    if not IsInGuild() then return Print(L("No estás en ninguna hermandad.")) end
+    Select(L("Tu hermandad"), UrlFor(SlugForUnit("player"), "#hermandad"))
   end)
-  Tile("Interface\\Icons\\INV_Misc_Key_03", "Bloqueos", "Bandas de la semana de tu hermandad y quién está libre.\nAtajo: Mayús + clic en el minimapa.",
+  Tile("Interface\\Icons\\INV_Misc_Key_03", L("Bloqueos"), L("Bandas de la semana de tu hermandad y quién está libre.\nAtajo: Mayús + clic en el minimapa."),
     function() win.ToggleGuild() end)
-  Tile("Interface\\Icons\\INV_Misc_Note_01", "Al chat", "Pegar en el chat del grupo la ficha de cada miembro.", PostGroupLinks)
+  Tile("Interface\\Icons\\INV_Misc_Note_01", L("Compartir"), L("Escribe en el chat del grupo el enlace de la ficha de cada miembro."), PostGroupLinks)
 
   -- Grupo: iconos de clase con nombre y nivel de objeto si lo conocemos
   local gTitle = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   gTitle:SetPoint("TOPLEFT", 14, -140); gTitle:SetTextColor(SAND[1], SAND[2], SAND[3])
   local gEmpty = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  gEmpty:SetPoint("TOPLEFT", 14, -160); gEmpty:SetText("No estás en grupo.")
+  gEmpty:SetPoint("TOPLEFT", 14, -160); gEmpty:SetText(L("No estás en grupo."))
   local tiles = {}
   local function MemberTile(i)
     local b = tiles[i]
@@ -636,13 +637,13 @@ local function MakeWindow()
         local guid = GUIDOf(unit)
         local hit = guid and ilvlCache[guid]
         b.il:SetText(hit and string.format("%.0f", hit.value) or "")
-        Tip(b, nm, "Clic para copiar su ficha." .. (hit and hit.spec and ("\n" .. hit.spec) or ""))
+        Tip(b, nm, L("Clic para copiar su ficha.") .. (hit and hit.spec and ("\n" .. hit.spec) or ""))
         b:SetScript("OnClick", function() Select(nm, UrlFor(SlugForUnit(unit))) end)
         b:Show()
       end
     end
     local total = #units
-    gTitle:SetText(total > 0 and string.format("GRUPO · %d", total + 1) or "GRUPO")
+    gTitle:SetText(total > 0 and string.format("%s · %d", L("GRUPO"), total + 1) or L("GRUPO"))
     gEmpty:SetShown(shown == 0)
     self.groupRows = math.ceil(shown / 5)
     Resize()
@@ -669,12 +670,12 @@ local function MakeWindow()
   gp:SetSize(300, 340); gp:SetPoint("TOPLEFT", win, "TOPRIGHT", 6, 0)
   Panel(gp)
   local gt = gp:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  gt:SetPoint("TOPLEFT", 14, -14); gt:SetText("Bandas de la semana"); gt:SetTextColor(0.89, 0.81, 0.64)
+  gt:SetPoint("TOPLEFT", 14, -14); gt:SetText(L("Bandas de la semana")); gt:SetTextColor(0.89, 0.81, 0.64)
   local refresh = CreateFrame("Button", nil, gp)
   refresh:SetSize(20, 20); refresh:SetPoint("TOPRIGHT", -10, -10)
   refresh:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
   refresh:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  Tip(refresh, "Actualizar", "Pide los bloqueos a los compañeros conectados con el addon.")
+  Tip(refresh, L("Actualizar"), L("Pide los bloqueos a los compañeros conectados con el addon."))
   refresh:SetScript("OnClick", function() Send("Q"); Broadcast(true) end)
 
   local scroll = CreateFrame("ScrollFrame", nil, gp, "UIPanelScrollFrameTemplate")
@@ -683,7 +684,7 @@ local function MakeWindow()
   scroll:SetScrollChild(body)
   local empty = body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   empty:SetPoint("TOPLEFT", 4, -4); empty:SetWidth(250); empty:SetJustifyH("LEFT")
-  empty:SetText("Nadie ha respondido todavía. Solo aparecen los compañeros que tienen el addon.")
+  empty:SetText(L("Nadie ha respondido todavía. Solo aparecen los compañeros que tienen el addon."))
 
   local pool, used = {}, 0
   local function Get(kind)
@@ -733,7 +734,7 @@ local function MakeWindow()
       local f = Get()
       f:SetPoint("TOPLEFT", 0, -y); f:SetSize(258, 30)
       f.text:SetPoint("TOPLEFT", 4, 0); f.text:SetWidth(250)
-      f.text:SetText("|cffc5ad7f" .. raid .. "|r  |cff9d9d9dlibres|r\n" .. (#free > 0 and table.concat(free, "  ") or "|cff7f7f7fnadie|r"))
+      f.text:SetText("|cffc5ad7f" .. raid .. "|r  |cff9d9d9d" .. L("libres") .. "|r\n" .. (#free > 0 and table.concat(free, "  ") or "|cff7f7f7f" .. L("nadie") .. "|r"))
       local h = f.text:GetStringHeight() + 8
       f:SetHeight(h); y = y + h
     end
@@ -768,7 +769,7 @@ local function MakeWindow()
       if not any then
         local b = Get()
         b:SetPoint("TOPLEFT", 0, -y); b:SetSize(258, 14)
-        b.text:SetPoint("LEFT", 28, 0); b.text:SetText("Libre esta semana"); b.text:SetTextColor(0.5, 0.5, 0.5)
+        b.text:SetPoint("LEFT", 28, 0); b.text:SetText(L("Libre esta semana")); b.text:SetTextColor(0.5, 0.5, 0.5)
         y = y + 14
       end
       y = y + 6
@@ -778,7 +779,7 @@ local function MakeWindow()
   gp:SetScript("OnShow", refreshGuildPanel)
   gp:Hide()
   function win.ToggleGuild()
-    if not IsInGuild() then return Print("No estás en ninguna hermandad.") end
+    if not IsInGuild() then return Print(L("No estás en ninguna hermandad.")) end
     gp:SetShown(not gp:IsShown())
     if gp:IsShown() then
       if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
@@ -852,11 +853,11 @@ end)
 button:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
   GameTooltip:AddLine("Forever Armory", 0.89, 0.81, 0.64)
-  GameTooltip:AddLine("Clic: abrir la ventana", 1, 1, 1)
-  GameTooltip:AddLine("Clic derecho: enlace de tu ficha", 1, 1, 1)
-  GameTooltip:AddLine("Mayús + clic: bloqueos de la hermandad", 1, 1, 1)
-  GameTooltip:AddLine("Clic derecho en cualquier jugador: copiar su ficha", 1, 1, 1)
-  GameTooltip:AddLine("Arrastra para moverlo · /farm ocultar", 0.6, 0.6, 0.6)
+  GameTooltip:AddLine(L("Clic: abrir la ventana"), 1, 1, 1)
+  GameTooltip:AddLine(L("Clic derecho: enlace de tu ficha"), 1, 1, 1)
+  GameTooltip:AddLine(L("Mayús + clic: bloqueos de la hermandad"), 1, 1, 1)
+  GameTooltip:AddLine(L("Clic derecho en cualquier jugador: copiar su ficha"), 1, 1, 1)
+  GameTooltip:AddLine(L("Arrastra para moverlo · /farm ocultar"), 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end)
 button:SetScript("OnLeave", GameTooltip_Hide)
@@ -887,7 +888,7 @@ f:SetScript("OnEvent", function(_, event, arg, arg2, arg3, arg4)
     if not db.welcomed then
       db.welcomed = true
       C_Timer.After(6, function()
-        Print("Instalado. Pulsa el botón del minimapa o escribe /farm. Clic derecho en cualquier jugador para copiar su ficha.")
+        Print(L("Instalado. Pulsa el botón del minimapa o escribe /farm. Clic derecho en cualquier jugador para copiar su ficha."))
       end)
     end
     PlaceButton()
@@ -938,35 +939,35 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
   local cmd = (msg or ""):lower():match("^(%S*)")
   if cmd == "" then
     ToggleWindow()
-  elseif cmd == "ficha" then
+  elseif cmd == "ficha" or cmd == "profile" then
     ShowMyLink()
-  elseif cmd == "hermandad" then
+  elseif cmd == "hermandad" or cmd == "guild" then
     ShowGuildLink()
   elseif cmd == "spec" then
     local unit = UnitIsPlayer("target") and "target" or "player"
-    Print((NameOf(unit) or "?") .. ": " .. tostring(SpecName(unit) or "sin especialización detectada"))
-  elseif cmd == "grupo" then
+    Print((NameOf(unit) or "?") .. ": " .. tostring(SpecName(unit) or L("sin especialización detectada")))
+  elseif cmd == "grupo" or cmd == "compartir" or cmd == "share" then
     PostGroupLinks()
-  elseif cmd == "libres" then
+  elseif cmd == "libres" or cmd == "free" then
     local raid = (msg or ""):match("^%S+%s+(.-)%s*$")
     local lines = FreeLines(raid)
-    if #lines == 0 then Print("Sin datos todavía. Abre /farm bloqueos para pedirlos a la hermandad.") end
+    if #lines == 0 then Print(L("Sin datos todavía. Abre /farm bloqueos para pedirlos a la hermandad.")) end
     for _, l in ipairs(lines) do Print(l) end
-  elseif cmd == "bloqueos" then
+  elseif cmd == "bloqueos" or cmd == "lockouts" then
     if not win then MakeWindow() end
     win:Show(); win.ToggleGuild()
-  elseif cmd == "objetivo" then
+  elseif cmd == "objetivo" or cmd == "target" then
     local slug = SlugForUnit("target")
-    ShowLink((NameOf("target") or "Objetivo") .. " en Forever Armory", UrlFor(slug))
-  elseif cmd == "ocultar" or cmd == "minimapa" or cmd == "mostrar" then
-    db.minimap.hide = (cmd == "ocultar") or (cmd == "minimapa" and not db.minimap.hide)
+    ShowLink(L("%s en Forever Armory", NameOf("target") or L("Objetivo")), UrlFor(slug))
+  elseif cmd == "ocultar" or cmd == "hide" or cmd == "minimapa" or cmd == "minimap" or cmd == "mostrar" or cmd == "show" then
+    db.minimap.hide = (cmd == "ocultar" or cmd == "hide") or ((cmd == "minimapa" or cmd == "minimap") and not db.minimap.hide)
     PlaceButton()
-    Print(db.minimap.hide and "Botón del minimapa oculto. /farm mostrar para volver a verlo." or "Botón del minimapa visible.")
+    Print(db.minimap.hide and L("Botón del minimapa oculto. /farm mostrar para volver a verlo.") or L("Botón del minimapa visible."))
   elseif cmd == "ayuda" or cmd == "help" then
-    Print("/farm: ventana · /farm ficha · /farm hermandad · /farm objetivo · /farm bloqueos · /farm libres [banda] · /farm grupo · /farm Nombre Apellido · /farm ocultar | mostrar")
+    Print(L("AYUDA"))
   else
     -- /farm Nombre Apellido: enlace de cualquier personaje
     local full = (msg or ""):match("^%s*(.-)%s*$")
-    ShowLink(full .. " en Forever Armory", UrlFor(SlugForName(full)))
+    ShowLink(L("%s en Forever Armory", full), UrlFor(SlugForName(full)))
   end
 end

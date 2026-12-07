@@ -1,7 +1,13 @@
 ## Interface: 16001
 ## Title: Forever Armory
-## Notes: Enlaces a la armería de cualquier jugador, nivel de objeto en el tooltip y botón en el minimapa.
-## Notes-esES: Enlaces a la armería de cualquier jugador, nivel de objeto en el tooltip y botón en el minimapa.
+## Notes: Armory links for any player, item level and spec in tooltips, and your guild's weekly raid lockouts.
+## Notes-esES: Enlaces a la armería de cualquier jugador, nivel de objeto y especialización en el tooltip, y bloqueos de banda de tu hermandad.
+## Notes-esMX: Enlaces a la armería de cualquier jugador, nivel de objeto y especialización en el tooltip, y bloqueos de banda de tu hermandad.
+## Notes-deDE: Arsenal-Links für jeden Spieler, Gegenstandsstufe und Spezialisierung im Tooltip und die Schlachtzugssperren deiner Gilde.
+## Notes-frFR: Liens d'armurerie pour tout joueur, niveau d'objet et spécialisation dans l'infobulle, et verrous de raid de ta guilde.
+## Notes-ptBR: Links da armaria de qualquer jogador, nível de item e especialização na dica e bloqueios de raide da guilda.
+## Notes-itIT: Link all'armeria di qualsiasi giocatore, livello oggetto e specializzazione nel tooltip e blocchi delle incursioni della gilda.
+## Notes-ruRU: Ссылки на оружейную любого игрока, уровень предметов и специализация в подсказке и КД рейдов гильдии.
 ## Author: Letual
 ## Version: @project-version@
 ## SavedVariables: ForeverArmoryDB
@@ -12,5 +18,6 @@
 # ## X-Curse-Project-ID: 000000
 # ## X-Wago-ID: xxxxxxxx
 
+Locales.lua
 TalentMap.lua
 ForeverArmory.lua

@@ -1,6 +1,9 @@
 # Changelog
 
 ## v0.4.0
+- Textos en español, inglés, alemán, francés, portugués, italiano y ruso; comandos también en inglés (/farm profile, guild, lockouts, share…).
+- Especialización real en WoW Forever a partir de los puntos de talento.
+- Ventana nueva: retrato, nivel de objeto, accesos con icono y grupo en iconos de clase.
 - Bloqueos de banda de la hermandad: cada miembro con el addon comparte sus bloqueos de la semana y su nivel de objeto (botón en la ventana o /farm bloqueos).
 - Quién está libre en cada banda (en el panel de bloqueos y con /farm libres [banda]).
 - Aviso en el chat cuando un compañero sube de nivel de objeto o entra en una banda nueva.
