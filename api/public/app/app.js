@@ -120,12 +120,13 @@
       <button class="iconbtn" data-open="search" aria-label="Buscar personajes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
       <button class="iconbtn" data-share-char aria-label="Compartir el personaje como imagen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
     </div>
-    <header class="hero" style="--class:${color}">
+    <header class="hero ${c.media?.['main-raw'] ? 'has-render' : ''}" style="--class:${color}">
+      ${c.media?.['main-raw'] ? `<img class="render" src="${media(c.media['main-raw'])}" alt="" onerror="this.closest('.hero').classList.remove('has-render');this.remove()">` : ''}
       <button class="who" data-open="chars" ${many ? 'aria-haspopup="dialog" aria-label="Cambiar de personaje"' : 'disabled'}>
         ${portrait(c.class?.file, c.level, c.media?.avatar)}
         <span class="id">
           <span class="name" role="heading" aria-level="1">${esc(c.name)}${many ? ' <span class="caret" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></span>' : ''}</span>
-          <span class="sub">${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></span>
+          <span class="sub"><span class="lvl-inline">Nivel ${esc(c.level ?? '?')} · </span>${esc(c.race?.name || '')} <span class="cls">${esc(c.class?.name || '')}</span></span>
         </span>
       </button>
       <div class="chips">
@@ -191,7 +192,6 @@
       <dl class="vitals">
         <div style="--v:#4ade80"><dt>Vida</dt><dd class="num">${fmt(d.stats?.health)}</dd></div>
         <div style="--v:${POWER_COLOR[d.stats?.powerType] || 'var(--parchment)'}"><dt>${esc(POWER[d.stats?.powerType] || 'Poder')}</dt><dd class="num">${fmt(d.stats?.power)}</dd></div>
-        ${d.money != null ? `<div><dt>Oro</dt><dd>${money(d.money)}</dd></div>` : ''}
       </dl>
       ${groups || '<p class="state">Sin equipo.</p>'}
     </section>`;
@@ -791,6 +791,38 @@
     ctx.fillText(avg ? fmt(avg, 1) : '—', W - pad, pad + 84);
     ctx.font = '600 22px "Open Sans"'; ctx.fillStyle = '#8a7a5f'; ctx.fillText('NIVEL DE OBJETO', W - pad, pad + 120);
 
+    const render = c.media?.['main-raw'] ? await loadImg(media(c.media['main-raw'])) : null;
+    if (render) {
+      // Paperdoll: el personaje en el centro y el equipo alrededor
+      const top = 230; const iconS = 84; const gap = 14;
+      frameRect(ctx, pad - 12, top - 12, W - pad * 2 + 24, 950);
+      const box = { x: pad + iconS + 40, y: top + 10, w: W - pad * 2 - (iconS + 40) * 2, h: 8 * (iconS + gap) - gap };
+      const sc = Math.min(box.w / render.width, box.h / render.height) * 1.35;
+      const rw = render.width * sc; const rh = render.height * sc;
+      ctx.save(); ctx.beginPath(); ctx.rect(pad, top, W - pad * 2, box.h + 20); ctx.clip();
+      ctx.drawImage(render, box.x + (box.w - rw) / 2, box.y + box.h - rh + 30, rw, rh);
+      ctx.restore();
+      const gear = d.gear || {};
+      const cell = async (slot, x, y) => {
+        const it = gear[slot];
+        iconAt(ctx, it ? await loadImg(icon(it.info?.icon)) : null, x, y, iconS, it ? QCOL[it.quality ?? 1] : '#3a2e1c');
+        if (it?.itemLevel > 0) {
+          ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(x + iconS - 40, y + iconS - 26, 38, 24);
+          ctx.textAlign = 'right'; ctx.font = '700 20px "Open Sans"'; ctx.fillStyle = '#ffffff'; ctx.fillText(String(it.itemLevel), x + iconS - 6, y + iconS - 8);
+        }
+      };
+      for (let k = 0; k < 8; k++) {
+        await cell(LEFT[k], pad + 12, top + 10 + k * (iconS + gap));
+        await cell(RIGHT[k], W - pad - 12 - iconS, top + 10 + k * (iconS + gap));
+      }
+      const wy = top + 10 + 8 * (iconS + gap) + 24;
+      for (let k = 0; k < 3; k++) {
+        const it = gear[BOTTOM[k]]; const cx = pad + (W - pad * 2) * (k + 0.5) / 3;
+        await cell(BOTTOM[k], cx - iconS / 2, wy);
+        ctx.textAlign = 'center'; ctx.font = '600 22px "Open Sans"'; ctx.fillStyle = it ? QCOL[it.quality ?? 1] : '#5a4a32';
+        ctx.fillText(fitText(ctx, it ? it.name : SLOT[BOTTOM[k]], (W - pad * 2) / 3 - 20), cx, wy + iconS + 30);
+      }
+    } else {
     // Equipo
     const top = 250; frameRect(ctx, pad - 12, top - 12, W - pad * 2 + 24, 900);
     const gear = d.gear || {};
@@ -820,6 +852,8 @@
       ctx.fillText(fitText(ctx, it ? it.name : SLOT[BOTTOM[k]], (W - pad * 2) / 3 - 20), cx, wy + iconS + 34);
     }
 
+    }
+
     // Pie: talentos y web
     const tr = arr(d.talents?.trees)[0]; const def = tr && state.trees[tr.treeId];
     let talents = '';
@@ -827,9 +861,11 @@
       const branches = splitBranches(arr(def.nodes).filter((n) => n.x != null));
       const names = BRANCHES[c.class?.file] || [];
       talents = branches.map((b, k) => `${b.reduce((s2, n) => s2 + ((tr.nodes || {})[n.id]?.rank || 0), 0)} ${branches.length === names.length ? names[k] : ''}`.trim()).join('  ·  ');
+    } else if (d.talentsApi?.specs?.length) {
+      talents = d.talentsApi.specs.map((sp) => `${sp.points || 0} ${sp.name}`).join('  ·  ');
     }
     ctx.textAlign = 'left'; ctx.font = '600 28px "Open Sans"'; ctx.fillStyle = '#c5ad7f';
-    if (talents) ctx.fillText(fitText(ctx, `Talentos: ${talents}`, W - pad * 2), pad, 1196);
+    if (talents) ctx.fillText(fitText(ctx, `Talentos: ${talents}`, W - pad * 2), pad, 1212);
     await brandAt(ctx, W - pad, H - 110, 76, 'right');
     await shareCanvas(cv, `${c.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.png`, c.name);
   }
