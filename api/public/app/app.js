@@ -956,9 +956,12 @@
     state.guild = null;
     render();
     loadTrees();
-    getJson(`${base}/guild`)
-      .then((g) => { state.guild = g; })
-      .catch(() => { state.guild = { none: true }; })
+    // Hermandad completa desde Battle.net; si no está, la lista del addon
+    const slug = `${c.name}-${c.realm}`.toLowerCase().replace(/\s+/g, '-');
+    getJson(`/api/c/eu/${encodeURIComponent(slug)}`)
+      .then((b) => (b.character.guild?.slug ? getJson(`/api/g/eu/${encodeURIComponent(b.character.guild.slug)}`) : Promise.reject(new Error('sin hermandad'))))
+      .then((g) => { state.guild = { source: 'bnet', ...g }; })
+      .catch(() => getJson(`${base}/guild`).then((g) => { state.guild = g; }).catch(() => { state.guild = { none: true }; }))
       .finally(() => { if (!state.viewing) render(); });
   }
 
