@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Route;
 // rellenadas para que al pegar el enlace en WhatsApp o Discord salga el personaje.
 $page = function (Character|BnetCharacter|null $c, string $url) {
     $html = file_get_contents(public_path('app/index.html'));
+    // Versión en la URL para que los móviles no se queden con una app.js o app.css vieja
+    foreach (['app.js', 'app.css'] as $asset) {
+        $v = @filemtime(public_path('app/'.$asset)) ?: time();
+        $html = str_replace('/app/'.$asset.'"', '/app/'.$asset.'?v='.$v.'"', $html);
+    }
 
     if ($c) {
         $title = e($c->name.' · Nivel '.$c->level.' '.$c->class_name);

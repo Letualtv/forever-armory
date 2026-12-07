@@ -1,5 +1,5 @@
 // Service worker de Forever Armory: la app funciona sin conexión con los últimos datos vistos.
-const CACHE = 'fa-v30';
+const CACHE = 'fa-v31';
 const SHELL = ['/app/app.css', '/app/app.js', '/app/icon.svg', '/app/icons/mark.svg', '/app/fonts/cinzel-latin-700-normal.woff2', '/app/fonts/metamorphous-latin-400-normal.woff2'];
 
 self.addEventListener('install', (e) => {
@@ -29,9 +29,9 @@ self.addEventListener('fetch', (e) => {
 
   // Páginas, app y datos: red primero, caché si no hay conexión
   if (['/a/', '/c/', '/app/', '/api/a/', '/api/c/', '/api/g/', '/api/trees/'].some((p) => url.pathname.startsWith(p))) {
-    e.respondWith(fetch(e.request).then((res) => {
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
       if (res.ok) caches.open(CACHE).then((c) => c.put(e.request, res.clone()));
       return res;
-    }).catch(() => caches.match(e.request)));
+    }).catch(() => caches.match(e.request, { ignoreSearch: url.pathname.startsWith('/app/') })));
   }
 });
