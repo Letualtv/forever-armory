@@ -30,9 +30,12 @@ APP_USER=$(id -u forever >/dev/null 2>&1 && echo forever || echo www-data)
 chown -R "$APP_USER:$APP_USER" storage bootstrap/cache database
 # Tareas programadas de Laravel (refresco nocturno): una línea de cron para el usuario de la app
 CRON_LINE="* * * * * cd $(pwd) && php artisan schedule:run >> /dev/null 2>&1"
-if ! crontab -u "$APP_USER" -l 2>/dev/null | grep -qF "artisan schedule:run"; then
-  (crontab -u "$APP_USER" -l 2>/dev/null; echo "$CRON_LINE") | crontab -u "$APP_USER" -
-  echo "Cron de Laravel instalado para $APP_USER"
+if command -v crontab >/dev/null 2>&1; then
+  current=$(crontab -u "$APP_USER" -l 2>/dev/null || true)
+  if ! printf '%s\n' "$current" | grep -qF "artisan schedule:run"; then
+    printf '%s\n%s\n' "$current" "$CRON_LINE" | sed '/^$/d' | crontab -u "$APP_USER" -
+    echo "Cron de Laravel instalado para $APP_USER"
+  fi
 fi
 
 # OPcache guarda el PHP compilado: recarga suave de PHP-FPM para servir el código nuevo
