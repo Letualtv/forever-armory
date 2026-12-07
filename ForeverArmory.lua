@@ -358,37 +358,6 @@ local function OnAddonMessage(text, sender)
   if refreshGuildPanel then refreshGuildPanel() end
 end
 
-local function GuildLines()
-  local now, lines, names = time(), {}, {}
-  for name, row in pairs(guildData) do names[#names + 1] = name end
-  table.sort(names)
-  for _, name in ipairs(names) do
-    local row = guildData[name]
-    local head = name .. (row.ilvl and row.ilvl > 0 and string.format("  |cffc5ad7f%.1f|r", row.ilvl) or "")
-    lines[#lines + 1] = head
-    local any = false
-    for _, l in ipairs(row.locks or {}) do
-      if l.reset > now then
-        any = true
-        local full = l.total > 0 and l.done >= l.total
-        lines[#lines + 1] = string.format("   %s%s|r  %s  %d/%d", full and "|cff9d9d9d" or "|cffffffff", l.name, l.diff, l.done, l.total)
-      end
-    end
-    if not any then lines[#lines + 1] = "   |cff7f7f7fSin bloqueos esta semana|r" end
-  end
-  if #lines > 0 then
-    local free = FreeLines()
-    if #free > 0 then
-      table.insert(lines, 1, "")
-      for i = #free, 1, -1 do table.insert(lines, 1, free[i]) end
-    end
-  end
-  if #lines == 0 then
-    lines[1] = "|cff9d9d9dNadie de tu hermandad ha respondido todavía. Solo aparecen quienes tienen el addon.|r"
-  end
-  return table.concat(lines, "\n")
-end
-
 -- Pega en el chat de grupo o banda el enlace de cada miembro (uno por línea, con pausa para no saturar)
 local function PostGroupLinks()
   if not IsInGroup() then return Print("No estás en grupo.") end
@@ -411,146 +380,309 @@ local function PostGroupLinks()
 end
 
 -- ---------- Ventana: tu ficha, hermandad, objetivo y grupo ----------
+-- Diseño: cabecera con tu personaje y nivel de objeto, una fila de accesos con icono,
+-- el grupo como cuadrícula de iconos de clase y los bloqueos como barras de progreso.
+local SAND = { 0.77, 0.68, 0.5 }
+local CLASS_TEX = "Interface\\TargetingFrame\\UI-Classes-Circles"
+local BACKDROP = { bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }
+
+local function Panel(frame)
+  frame:SetBackdrop(BACKDROP)
+  frame:SetBackdropColor(0.08, 0.066, 0.05, 0.97)
+  frame:SetBackdropBorderColor(SAND[1], SAND[2], SAND[3], 0.45)
+end
+
+local function ClassColor(cls)
+  local c = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
+  return c and c.r or 1, c and c.g or 1, c and c.b or 1
+end
+
+local function SetClassIcon(tex, cls)
+  local tc = cls and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[cls]
+  if tc then
+    tex:SetTexture(CLASS_TEX); tex:SetTexCoord(unpack(tc))
+  else
+    tex:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark"); tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  end
+end
+
+local function Tip(frame, title, text)
+  frame:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(title, 1, 1, 1)
+    if text then GameTooltip:AddLine(text, SAND[1], SAND[2], SAND[3], true) end
+    GameTooltip:Show()
+  end)
+  frame:SetScript("OnLeave", GameTooltip_Hide)
+end
+
+-- Clases de la hermandad para pintar los iconos del panel de bloqueos
+local guildClass = {}
+local function ReadGuildRoster()
+  if not GetNumGuildMembers then return end
+  for i = 1, GetNumGuildMembers() do
+    local name, _, _, _, _, _, _, _, _, _, cls = GetGuildRosterInfo(i)
+    name = clean(name)
+    if name then guildClass[ShortName(name)] = clean(cls) end
+  end
+end
+
 local win
 local function MakeWindow()
   win = CreateFrame("Frame", "ForeverArmoryFrame", UIParent, "BackdropTemplate")
-  win:SetSize(300, 520)
+  win:SetSize(300, 336)
   win:SetPoint("CENTER")
   win:SetFrameStrata("DIALOG")
   win:SetMovable(true); win:EnableMouse(true); win:RegisterForDrag("LeftButton")
   win:SetScript("OnDragStart", win.StartMoving)
   win:SetScript("OnDragStop", win.StopMovingOrSizing)
   win:SetClampedToScreen(true)
-  win:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-  win:SetBackdropColor(0.08, 0.066, 0.05, 0.97)
-  win:SetBackdropBorderColor(0.77, 0.68, 0.5, 0.45)
+  Panel(win)
   tinsert(UISpecialFrames, "ForeverArmoryFrame")
 
-  local logo = win:CreateTexture(nil, "ARTWORK")
-  logo:SetSize(28, 28); logo:SetPoint("TOPLEFT", 12, -10)
-  logo:SetTexture("Interface\\AddOns\\ForeverArmory\\media\\icon")
-  local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("LEFT", logo, "RIGHT", 8, 0); title:SetText("Forever Armory"); title:SetTextColor(0.89, 0.81, 0.64)
-  -- Botón de cerrar propio: el UIPanelCloseButton usa HideUIPanel, que no cierra ventanas no registradas
   local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
-  close:SetSize(26, 26)
-  close:SetPoint("TOPRIGHT", -4, -6)
+  close:SetSize(24, 24); close:SetPoint("TOPRIGHT", -2, -2)
   close:SetScript("OnClick", function() win:Hide() end)
 
-  -- Enlace seleccionado para copiar
-  local hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  hint:SetPoint("BOTTOMLEFT", 14, 40); hint:SetText("Ctrl+C para copiar el enlace")
-  local box = CreateFrame("EditBox", nil, win, "InputBoxTemplate")
-  box:SetSize(268, 22); box:SetPoint("BOTTOMLEFT", 18, 14); box:SetAutoFocus(false)
+  -- Cabecera: retrato, nombre, especialización y nivel de objeto en grande
+  local portrait = win:CreateTexture(nil, "ARTWORK")
+  portrait:SetSize(44, 44); portrait:SetPoint("TOPLEFT", 12, -12)
+  local ring = win:CreateTexture(nil, "OVERLAY")
+  ring:SetSize(74, 74); ring:SetPoint("TOPLEFT", portrait, "TOPLEFT", -6, 6)
+  ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+  local name = win:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  name:SetPoint("TOPLEFT", portrait, "TOPRIGHT", 10, -4); name:SetJustifyH("LEFT"); name:SetWidth(140); name:SetWordWrap(false)
+  local sub = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  sub:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3); sub:SetJustifyH("LEFT")
+  local il = win:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+  il:SetPoint("TOPRIGHT", -34, -16); il:SetTextColor(0.89, 0.81, 0.64)
+  local ilLabel = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  ilLabel:SetPoint("TOPRIGHT", il, "BOTTOMRIGHT", 0, -1); ilLabel:SetText("nivel obj.")
+
+  local function RefreshHeader()
+    SetPortraitTexture(portrait, "player")
+    local _, cls = UnitClass("player")
+    name:SetText(NameOf("player") or "")
+    name:SetTextColor(ClassColor(clean(cls)))
+    local spec = SpecName("player")
+    sub:SetText((spec and (spec .. " · ") or "") .. "Nivel " .. (UnitLevel("player") or "?"))
+    local v = AverageItemLevel("player")
+    il:SetText(v and string.format("%.1f", v) or "—")
+  end
+
+  -- Enlace para copiar: solo aparece cuando eliges algo
+  local copy = CreateFrame("Frame", nil, win)
+  copy:SetPoint("BOTTOMLEFT", 10, 10); copy:SetPoint("BOTTOMRIGHT", -10, 10); copy:SetHeight(40)
+  local label = copy:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  label:SetPoint("TOPLEFT", 4, 0)
+  local hint = copy:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  hint:SetPoint("TOPRIGHT", -4, 0); hint:SetText("Ctrl+C para copiar")
+  local box = CreateFrame("EditBox", nil, copy, "InputBoxTemplate")
+  box:SetPoint("BOTTOMLEFT", 8, 0); box:SetPoint("BOTTOMRIGHT", -4, 0); box:SetHeight(22); box:SetAutoFocus(false)
   box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); win:Hide() end)
   box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
-  win.box = box
-
-  local function Select(label, url)
-    if not url then return Print("No se ha podido saber el nombre y apellido de " .. label .. ".") end
-    win.selected:SetText(label)
+  copy:Hide()
+  local function Select(text, url)
+    if not url then return Print("No se ha podido saber el nombre y apellido de " .. text .. ".") end
+    label:SetText(text)
+    copy:Show()
     box:SetText(url); box:SetFocus(); box:HighlightText()
   end
-  win.selected = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  win.selected:SetPoint("BOTTOMLEFT", hint, "TOPLEFT", 0, 4)
 
-  local y = -58
-  local function Section(text)
-    local t = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    t:SetPoint("TOPLEFT", 14, y - 4); t:SetText(text); t:SetTextColor(0.77, 0.68, 0.5)
-    y = y - 20
-  end
-  local function Row(text, fn, tip)
-    local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-    b:SetSize(272, 24); b:SetPoint("TOP", 0, y); b:SetText(text)
+  -- Fila de accesos: icono grande + palabra corta; la explicación va en el tooltip
+  local x = 13
+  local function Tile(iconPath, text, tipText, fn)
+    local b = CreateFrame("Button", nil, win, "BackdropTemplate")
+    b:SetSize(50, 50); b:SetPoint("TOPLEFT", x, -68)
+    b:SetBackdrop(BACKDROP); b:SetBackdropColor(0, 0, 0, 0.35); b:SetBackdropBorderColor(SAND[1], SAND[2], SAND[3], 0.35)
+    local t = b:CreateTexture(nil, "ARTWORK")
+    t:SetPoint("TOPLEFT", 3, -3); t:SetPoint("BOTTOMRIGHT", -3, 3)
+    t:SetTexture(iconPath); t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
+    local l = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    l:SetPoint("TOP", b, "BOTTOM", 0, -3); l:SetText(text)
+    Tip(b, text, tipText)
     b:SetScript("OnClick", fn)
-    if tip then
-      b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(text, 1, 1, 1)
-        GameTooltip:AddLine(tip, nil, nil, nil, true); GameTooltip:Show()
-      end)
-      b:SetScript("OnLeave", GameTooltip_Hide)
-    end
-    y = y - 28
+    x = x + 56
     return b
   end
-  Section("TU PERSONAJE")
-  Row("Copiar enlace de mi ficha", function() Select("Tu ficha", UrlFor(SlugForUnit("player"))) end,
-    "Para pegarlo en Discord o en el navegador.")
-  Row("Copiar enlace de mi objetivo", function()
+  Tile("Interface\\Icons\\INV_Misc_Book_09", "Ficha", "Copiar el enlace de tu ficha.",
+    function() Select("Tu ficha", UrlFor(SlugForUnit("player"))) end)
+  Tile("Interface\\Icons\\Ability_Hunter_SniperShot", "Objetivo", "Copiar la ficha del jugador seleccionado.", function()
     if not UnitIsPlayer("target") then return Print("Selecciona a un jugador.") end
     Select(NameOf("target") or "Objetivo", UrlFor(SlugForUnit("target")))
-  end, "La ficha del jugador que tienes seleccionado.")
-  Section("HERMANDAD")
-  Row("Ver bloqueos y quién está libre", function() win.ToggleGuild() end,
-    "Bandas de la semana de cada compañero con el addon y quién puede ir a cada una.")
-  Row("Copiar enlace de la hermandad", function()
+  end)
+  Tile("Interface\\Icons\\INV_Shirt_GuildTabard_01", "Hermandad", "Copiar el enlace de tu hermandad: miembros, ranking y progreso.", function()
     if not IsInGuild() then return Print("No estás en ninguna hermandad.") end
     Select("Tu hermandad", UrlFor(SlugForUnit("player"), "#hermandad"))
-  end, "Miembros y progreso en mazmorras y bandas.")
-  Section("GRUPO")
-  Row("Pegar las fichas del grupo en el chat", PostGroupLinks,
-    "Escribe en el chat de grupo o banda el enlace de cada miembro.")
+  end)
+  Tile("Interface\\Icons\\INV_Misc_Key_03", "Bloqueos", "Bandas de la semana de tu hermandad y quién está libre.\nAtajo: Mayús + clic en el minimapa.",
+    function() win.ToggleGuild() end)
+  Tile("Interface\\Icons\\INV_Misc_Note_01", "Al chat", "Pegar en el chat del grupo la ficha de cada miembro.", PostGroupLinks)
 
-  -- Grupo o banda actual
-  local groupTitle = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  groupTitle:SetPoint("TOPLEFT", 14, y - 2); groupTitle:SetTextColor(0.6, 0.6, 0.6)
-  win.groupY = y - 18
-  win.groupButtons = {}
+  -- Grupo: iconos de clase con nombre y nivel de objeto si lo conocemos
+  local gTitle = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  gTitle:SetPoint("TOPLEFT", 14, -140); gTitle:SetTextColor(SAND[1], SAND[2], SAND[3])
+  local gEmpty = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  gEmpty:SetPoint("TOPLEFT", 14, -160); gEmpty:SetText("No estás en grupo.")
+  local tiles = {}
+  local function MemberTile(i)
+    local b = tiles[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, win)
+    b:SetSize(52, 56)
+    local col, row = (i - 1) % 5, math.floor((i - 1) / 5)
+    b:SetPoint("TOPLEFT", 12 + col * 56, -156 - row * 60)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(30, 30); b.icon:SetPoint("TOP", 0, -2)
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b:GetHighlightTexture():ClearAllPoints(); b:GetHighlightTexture():SetAllPoints(b.icon)
+    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.name:SetPoint("TOP", b.icon, "BOTTOM", 0, -2); b.name:SetWidth(54); b.name:SetWordWrap(false)
+    b.il = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    b.il:SetPoint("TOP", b.name, "BOTTOM", 0, -1)
+    tiles[i] = b
+    return b
+  end
   function win:RefreshGroup()
-    for _, b in ipairs(self.groupButtons) do b:Hide() end
+    for _, b in ipairs(tiles) do b:Hide() end
     local units = {}
     if IsInRaid() then for i = 1, GetNumGroupMembers() do units[#units + 1] = "raid" .. i end
     else for i = 1, GetNumSubgroupMembers() do units[#units + 1] = "party" .. i end end
     local shown = 0
     for _, unit in ipairs(units) do
-      if shown >= 5 then break end
+      if shown >= 10 then break end
       if UnitExists(unit) and not UnitIsUnit(unit, "player") then
         shown = shown + 1
-        local b = self.groupButtons[shown]
-        if not b then
-          b = CreateFrame("Button", nil, self, "UIPanelButtonTemplate")
-          b:SetSize(272, 22)
-          self.groupButtons[shown] = b
-        end
-        local name = NameOf(unit)
+        local b = MemberTile(shown)
+        local nm = NameOf(unit) or "?"
         local _, cls = UnitClass(unit)
         cls = clean(cls)
-        local c = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
-        b:SetPoint("TOP", 0, self.groupY - (shown - 1) * 25)
-        b:SetText(c and ("|c" .. c.colorStr .. (name or "?") .. "|r") or (name or "?"))
-        b:SetScript("OnClick", function() Select(name or "Jugador", UrlFor(SlugForUnit(unit))) end)
+        SetClassIcon(b.icon, cls)
+        b.name:SetText(nm); b.name:SetTextColor(ClassColor(cls))
+        local guid = GUIDOf(unit)
+        local hit = guid and ilvlCache[guid]
+        b.il:SetText(hit and string.format("%.0f", hit.value) or "")
+        Tip(b, nm, "Clic para copiar su ficha." .. (hit and hit.spec and ("\n" .. hit.spec) or ""))
+        b:SetScript("OnClick", function() Select(nm, UrlFor(SlugForUnit(unit))) end)
         b:Show()
       end
     end
-    groupTitle:SetText(shown > 0 and "Clic en un miembro para copiar su ficha" or "No estás en grupo")
+    local total = #units
+    gTitle:SetText(total > 0 and string.format("GRUPO · %d", total + 1) or "GRUPO")
+    gEmpty:SetShown(shown == 0)
   end
-  -- Tu nivel de objeto bajo el título
-  local mine = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  mine:SetPoint("TOPLEFT", logo, "BOTTOMLEFT", 0, -2)
-  win.mine = mine
 
-  -- Panel lateral con los bloqueos de la hermandad
+  -- Panel lateral: bloqueos con barras y quién está libre
   local gp = CreateFrame("Frame", nil, win, "BackdropTemplate")
-  gp:SetSize(300, 520); gp:SetPoint("TOPLEFT", win, "TOPRIGHT", 6, 0)
-  gp:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-  gp:SetBackdropColor(0.08, 0.066, 0.05, 0.97)
-  gp:SetBackdropBorderColor(0.77, 0.68, 0.5, 0.45)
+  gp:SetSize(300, 336); gp:SetPoint("TOPLEFT", win, "TOPRIGHT", 6, 0)
+  Panel(gp)
   local gt = gp:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  gt:SetPoint("TOPLEFT", 14, -14); gt:SetText("Bloqueos de banda · hermandad"); gt:SetTextColor(0.89, 0.81, 0.64)
+  gt:SetPoint("TOPLEFT", 14, -14); gt:SetText("Bandas de la semana"); gt:SetTextColor(0.89, 0.81, 0.64)
+  local refresh = CreateFrame("Button", nil, gp)
+  refresh:SetSize(20, 20); refresh:SetPoint("TOPRIGHT", -10, -10)
+  refresh:SetNormalTexture("Interface\\Buttons\\UI-RefreshButton")
+  refresh:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  Tip(refresh, "Actualizar", "Pide los bloqueos a los compañeros conectados con el addon.")
+  refresh:SetScript("OnClick", function() Send("Q"); Broadcast(true) end)
+
   local scroll = CreateFrame("ScrollFrame", nil, gp, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 12, -40); scroll:SetPoint("BOTTOMRIGHT", -30, 44)
-  local body = CreateFrame("Frame", nil, scroll); body:SetSize(250, 10)
+  scroll:SetPoint("TOPLEFT", 10, -40); scroll:SetPoint("BOTTOMRIGHT", -30, 10)
+  local body = CreateFrame("Frame", nil, scroll); body:SetSize(258, 10)
   scroll:SetScrollChild(body)
-  local text = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  text:SetPoint("TOPLEFT"); text:SetWidth(250); text:SetJustifyH("LEFT"); text:SetSpacing(3)
-  local ask = CreateFrame("Button", nil, gp, "UIPanelButtonTemplate")
-  ask:SetSize(272, 24); ask:SetPoint("BOTTOM", 0, 12); ask:SetText("Actualizar")
-  ask:SetScript("OnClick", function() Send("Q"); Broadcast(true) end)
+  local empty = body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  empty:SetPoint("TOPLEFT", 4, -4); empty:SetWidth(250); empty:SetJustifyH("LEFT")
+  empty:SetText("Nadie ha respondido todavía. Solo aparecen los compañeros que tienen el addon.")
+
+  local pool, used = {}, 0
+  local function Get(kind)
+    used = used + 1
+    local f = pool[used]
+    if not f then
+      f = CreateFrame("Frame", nil, body)
+      f.icon = f:CreateTexture(nil, "ARTWORK")
+      f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); f.text:SetJustifyH("LEFT")
+      f.right = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); f.right:SetJustifyH("RIGHT")
+      f.bar = CreateFrame("StatusBar", nil, f)
+      f.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+      f.bar.bg = f.bar:CreateTexture(nil, "BACKGROUND"); f.bar.bg:SetAllPoints(); f.bar.bg:SetColorTexture(1, 1, 1, 0.08)
+      pool[used] = f
+    end
+    f:ClearAllPoints(); f.icon:ClearAllPoints(); f.text:ClearAllPoints(); f.right:ClearAllPoints(); f.bar:ClearAllPoints()
+    f.icon:Hide(); f.bar:Hide(); f.right:SetText(""); f.text:SetText("")
+    f:Show()
+    return f
+  end
+
   refreshGuildPanel = function()
     if not gp:IsShown() then return end
-    text:SetText(GuildLines())
-    body:SetHeight(text:GetStringHeight() + 4)
+    for _, f in ipairs(pool) do f:Hide() end
+    used = 0
+    local y, now = 0, time()
+    local names = {}
+    for n in pairs(guildData) do names[#names + 1] = n end
+    table.sort(names, function(a, b) return (guildData[a].ilvl or 0) > (guildData[b].ilvl or 0) end)
+    empty:SetShown(#names == 0)
+
+    -- Quién está libre en cada banda
+    local raids = {}
+    for _, row in pairs(guildData) do
+      for _, l in ipairs(row.locks or {}) do if l.reset > now then raids[l.name] = true end end
+    end
+    for raid in pairs(raids) do
+      local free = {}
+      for n, row in pairs(guildData) do
+        local locked = false
+        for _, l in ipairs(row.locks or {}) do if l.reset > now and l.name == raid then locked = true end end
+        if not locked then
+          local r, g, b = ClassColor(guildClass[n])
+          free[#free + 1] = string.format("|cff%02x%02x%02x%s|r", r * 255, g * 255, b * 255, n)
+        end
+      end
+      local f = Get()
+      f:SetPoint("TOPLEFT", 0, -y); f:SetSize(258, 30)
+      f.text:SetPoint("TOPLEFT", 4, 0); f.text:SetWidth(250)
+      f.text:SetText("|cffc5ad7f" .. raid .. "|r  |cff9d9d9dlibres|r\n" .. (#free > 0 and table.concat(free, "  ") or "|cff7f7f7fnadie|r"))
+      local h = f.text:GetStringHeight() + 8
+      f:SetHeight(h); y = y + h
+    end
+    if next(raids) then y = y + 4 end
+
+    -- Cada compañero con sus barras de progreso
+    for _, n in ipairs(names) do
+      local row = guildData[n]
+      local f = Get()
+      f:SetPoint("TOPLEFT", 0, -y); f:SetSize(258, 22)
+      f.icon:SetSize(18, 18); f.icon:SetPoint("LEFT", 2, 0); SetClassIcon(f.icon, guildClass[n]); f.icon:Show()
+      f.text:SetPoint("LEFT", f.icon, "RIGHT", 6, 0); f.text:SetText(n); f.text:SetTextColor(ClassColor(guildClass[n]))
+      f.right:SetPoint("RIGHT", -4, 0); f.right:SetText(row.ilvl and row.ilvl > 0 and string.format("%.1f", row.ilvl) or "")
+      y = y + 22
+      local any = false
+      for _, l in ipairs(row.locks or {}) do
+        if l.reset > now then
+          any = true
+          local b = Get()
+          b:SetPoint("TOPLEFT", 0, -y); b:SetSize(258, 16)
+          b.bar:SetPoint("LEFT", 28, 0); b.bar:SetSize(110, 6)
+          b.bar:SetMinMaxValues(0, math.max(1, l.total)); b.bar:SetValue(l.done)
+          local full = l.total > 0 and l.done >= l.total
+          b.bar:SetStatusBarColor(full and 0.29 or SAND[1], full and 0.87 or SAND[2], full and 0.5 or SAND[3])
+          b.bar:Show()
+          b.text:SetPoint("LEFT", b.bar, "RIGHT", 6, 0); b.text:SetWidth(120); b.text:SetWordWrap(false)
+          b.text:SetText(l.name); b.text:SetTextColor(0.85, 0.85, 0.85)
+          b.right:SetPoint("RIGHT", -4, 0); b.right:SetText(string.format("%d/%d", l.done, l.total))
+          y = y + 16
+        end
+      end
+      if not any then
+        local b = Get()
+        b:SetPoint("TOPLEFT", 0, -y); b:SetSize(258, 14)
+        b.text:SetPoint("LEFT", 28, 0); b.text:SetText("Libre esta semana"); b.text:SetTextColor(0.5, 0.5, 0.5)
+        y = y + 14
+      end
+      y = y + 6
+    end
+    body:SetHeight(math.max(10, y))
   end
   gp:SetScript("OnShow", refreshGuildPanel)
   gp:Hide()
@@ -558,15 +690,16 @@ local function MakeWindow()
     if not IsInGuild() then return Print("No estás en ninguna hermandad.") end
     gp:SetShown(not gp:IsShown())
     if gp:IsShown() then
+      if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
+      ReadGuildRoster()
       if RequestRaidInfo then RequestRaidInfo() end
       Send("Q"); Broadcast(true)
     end
   end
 
   win:SetScript("OnShow", function(self)
+    RefreshHeader()
     self:RefreshGroup()
-    local v = AverageItemLevel("player")
-    self.mine:SetText(v and string.format("Tu nivel de objeto: |cffffffff%.1f|r", v) or "")
   end)
   win:Hide()
 end
@@ -651,6 +784,7 @@ f:RegisterEvent("UPDATE_INSTANCE_INFO")
 f:RegisterEvent("BOSS_KILL")
 f:RegisterEvent("CHAT_MSG_ADDON")
 f:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+f:RegisterEvent("GUILD_ROSTER_UPDATE")
 f:SetScript("OnEvent", function(_, event, arg, arg2, arg3, arg4)
   if event == "ADDON_LOADED" and arg == ADDON then
     ForeverArmoryDB = ForeverArmoryDB or {}
@@ -675,6 +809,9 @@ f:SetScript("OnEvent", function(_, event, arg, arg2, arg3, arg4)
     C_Timer.After(3, function() if RequestRaidInfo then RequestRaidInfo() end end)
   elseif event == "CHAT_MSG_ADDON" then
     if arg == PREFIX and arg3 == "GUILD" then OnAddonMessage(arg2, arg4) end
+  elseif event == "GUILD_ROSTER_UPDATE" then
+    ReadGuildRoster()
+    if refreshGuildPanel then refreshGuildPanel() end
   elseif event == "PLAYER_EQUIPMENT_CHANGED" then
     UpdateCharacterLabel()
   elseif event == "GROUP_ROSTER_UPDATE" then
