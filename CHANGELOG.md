@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.0
+- Bloqueos de banda de la hermandad: cada miembro con el addon comparte sus bloqueos de la semana y su nivel de objeto (botón en la ventana o /farm bloqueos).
+- Nivel de objeto en tu ficha de personaje, en la de inspeccionar y en la ventana del addon.
+
 ## v0.3.0
 - El addon ya no sube datos: la web lee los personajes de la armería oficial de Blizzard.
 - Botón en el minimapa con el emblema (clic: tu ficha, clic derecho: tu hermandad; se puede mover y ocultar).
