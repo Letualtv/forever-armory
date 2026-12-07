@@ -1,7 +1,7 @@
 package-as: ForeverArmory
 
 ignore:
-  - uploader
+  - legacy
   - docs
   - api
   - README.md

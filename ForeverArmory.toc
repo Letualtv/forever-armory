@@ -1,12 +1,14 @@
 ## Interface: 16001
 ## Title: Forever Armory
-## Notes: Guarda tu equipo y estadísticas para verlos fuera del juego.
-## Notes-esES: Guarda tu equipo y estadísticas para verlos fuera del juego.
+## Notes: Enlaces a la armería de cualquier jugador, nivel de objeto en el tooltip y botón en el minimapa.
+## Notes-esES: Enlaces a la armería de cualquier jugador, nivel de objeto en el tooltip y botón en el minimapa.
 ## Author: Letual
 ## Version: @project-version@
 ## SavedVariables: ForeverArmoryDB
+## IconTexture: Interface\AddOns\ForeverArmory\media\icon
+## AddonCompartmentFunc: ForeverArmory_OnAddonCompartmentClick
 ## X-License: MIT
-## X-Website: https://github.com/TU_USUARIO/forever-armory
+## X-Website: https://armory.bahiga.es
 # ## X-Curse-Project-ID: 000000
 # ## X-Wago-ID: xxxxxxxx
 

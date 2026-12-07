@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.0
+- El addon ya no sube datos: la web lee los personajes de la armería oficial de Blizzard.
+- Botón en el minimapa con el emblema (clic: tu ficha, clic derecho: tu hermandad; se puede mover y ocultar).
+- Clic derecho en cualquier jugador: «Copiar enlace de la ficha».
+- Nivel de objeto en el tooltip de otros jugadores (por inspección, fuera de combate).
+- Comandos /farm, /farm hermandad, /farm objetivo, /farm ocultar | mostrar.
+- El uploader pasa a legacy/ y deja de publicarse.
+
 ## v0.2.0
 - Perfiles públicos por defecto (sin el oro); /farm privado los oculta y /farm publico los vuelve a mostrar. Aviso único en el chat.
 - Reputaciones: se capturan todas las facciones y se ven en la nueva pestaña Reputación.

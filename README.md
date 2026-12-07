@@ -1,28 +1,25 @@
 # Forever Armory
 
-Addon para World of Warcraft: Forever que guarda tu equipo, estadísticas, habilidades y talentos para consultarlos fuera del juego (web/PWA en el móvil).
+Armería de World of Warcraft: Forever en el móvil y el escritorio: https://armory.bahiga.es
 
-El addon no se conecta a internet: escribe en SavedVariables y un pequeño programa (uploader) envía esos datos. El código es abierto y el addon es gratuito.
+La web lee los personajes de la armería oficial de Blizzard (API de Battle.net) y el nivel de objeto de Wowhead; no hace falta instalar nada. Este repositorio incluye además un addon ligero, opcional, que ayuda a llegar a la web desde el juego.
 
-## Instalación manual
+## Addon
 
-1. Copia la carpeta `ForeverArmory` (con `ForeverArmory.toc` y `ForeverArmory.lua`) en `World of Warcraft/_<version>_/Interface/AddOns/`.
-2. En la pantalla de personajes > AddOns, actívalo. Si sale como "desactualizado", marca "Cargar addons desactualizados".
-3. Entra en el juego y escribe `/farm api`.
+- Botón en el minimapa: clic para el enlace de tu ficha, clic derecho para el de tu hermandad. Se arrastra para moverlo.
+- Clic derecho en cualquier jugador: «Copiar enlace de la ficha».
+- Nivel de objeto en el tooltip de otros jugadores (por inspección, solo fuera de combate).
 
-## Comandos
+Instalación manual: copia la carpeta `ForeverArmory` (con `ForeverArmory.toc`, `ForeverArmory.lua` y `media/`) en `World of Warcraft/_forever_/Interface/AddOns/`.
 
 | Comando | Qué hace |
 |---|---|
-| `/farm sync` | Guarda y recarga la interfaz para que el uploader suba los datos al momento |
-| `/farm api` | Comprueba qué funciones de la API tiene el cliente y muestra el número de Interface |
-| `/farm dump` | Lista el equipo con id, nivel de objeto y encantamiento |
-| `/farm stats` | Muestra las estadísticas |
-| `/farm save` | Fuerza una captura (después `/reload` para escribirla en disco) |
-| `/farm status` | Personajes guardados y fecha de la última captura |
-| `/farm reset` | Borra los datos guardados |
+| `/farm` | Enlace de tu ficha |
+| `/farm hermandad` | Enlace de tu hermandad |
+| `/farm objetivo` | Enlace de tu objetivo |
+| `/farm ocultar` / `/farm mostrar` | Oculta o muestra el botón del minimapa |
 
-Los datos quedan en `WTF/Account/<CUENTA>/SavedVariables/ForeverArmory.lua`.
+La versión anterior, que subía capturas con un programa aparte, está en `legacy/`.
 
 ## Publicar una versión
 
