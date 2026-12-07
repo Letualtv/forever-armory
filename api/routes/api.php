@@ -25,6 +25,7 @@ Route::middleware('throttle:public')->group(function () {
     Route::get('/search', [PublicController::class, 'search']);
     Route::get('/c/{region}/{slug}', [BnetController::class, 'show'])->where('region', '[a-zA-Z]{2}');
     Route::get('/g/{region}/{slug}', [BnetController::class, 'guild'])->where('region', '[a-zA-Z]{2}');
+    Route::get('/g/{region}/{slug}/progress', [BnetController::class, 'progress'])->where('region', '[a-zA-Z]{2}');
     Route::get('/public/{id}', [PublicController::class, 'show'])->whereNumber('id');
     Route::get('/trees/{treeId}', [TalentTreeController::class, 'show'])->whereNumber('treeId');
     Route::get('/media', [MediaController::class, 'show']);

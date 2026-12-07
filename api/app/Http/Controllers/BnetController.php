@@ -131,4 +131,82 @@ class BnetController extends Controller
             'members' => $members,
         ]);
     }
+
+    // Instancias conocidas: nivel orientativo para ordenar y si es banda
+    private const INSTANCES = [
+        'Sima Ígnea' => 13, 'Cuevas de los Lamentos' => 17, 'Minas de la Muerte' => 17, 'Castillo de Colmillo Oscuro' => 22,
+        'Cavernas de Brazanegra' => 24, 'Mazmorras de Ventormenta' => 24, 'Gnomeregan' => 29, 'Horado Rajacieno' => 29,
+        'Monasterio Escarlata' => 34, 'Zahúrda Rajacieno' => 37, 'Uldaman' => 41, "Zul'Farrak" => 44, 'Maraudon' => 46,
+        'Templo Sumergido' => 50, 'Profundidades de Roca Negra' => 52, 'Cumbre de Roca Negra' => 55, 'La Masacre' => 55,
+        'Scholomance' => 58, 'Stratholme' => 58,
+    ];
+
+    private const RAIDS = ['Núcleo de Magma', 'Guarida de Onyxia', 'Guarida Alanegra', "Zul'Gurub",
+        "Ruinas de Ahn'Qiraj", "Templo de Ahn'Qiraj", 'Naxxramas'];
+
+    // Progreso de la hermandad: jefes de mazmorra y banda que han matado sus miembros
+    public function progress(string $region, string $slug): JsonResponse
+    {
+        $region = strtolower($region);
+        abort_unless(in_array($region, self::REGIONS, true), 404);
+        abort_unless(preg_match('/^[\p{L}0-9-]{2,80}$/u', $slug), 404);
+        abort_unless($this->bnet->configured(), 503);
+
+        $data = Cache::remember("bnet:progress:{$region}:{$slug}", 3600, function () use ($region, $slug) {
+            $roster = $this->bnet->region($region)->get('/data/wow/guild/'.rawurlencode($slug).'/roster')['data'] ?? null;
+            if (! $roster) {
+                return null;
+            }
+            $classes = [1 => 'WARRIOR', 2 => 'PALADIN', 3 => 'HUNTER', 4 => 'ROGUE', 5 => 'PRIEST', 7 => 'SHAMAN', 8 => 'MAGE', 9 => 'WARLOCK', 11 => 'DRUID'];
+            $members = [];
+            foreach ($roster['members'] ?? [] as $m) {
+                $ch = $m['character'] ?? [];
+                if (($ch['level'] ?? 0) >= 10 && ! empty($ch['slug'])) {
+                    $members[$ch['slug']] = ['slug' => $ch['slug'], 'name' => trim(($ch['name'] ?? '').' '.($ch['surname'] ?? '')),
+                        'class' => $classes[$ch['playable_class']['id'] ?? 0] ?? null, 'level' => $ch['level']];
+                }
+            }
+
+            // Estadísticas de cada miembro (en paralelo, de 10 en 10)
+            $bosses = [];
+            foreach (array_chunk(array_keys($members), 10) as $chunk) {
+                $paths = [];
+                foreach ($chunk as $s) {
+                    $paths[$s] = '/profile/wow/character/'.rawurlencode($s).'/achievements/statistics';
+                }
+                foreach ($this->bnet->region($region)->many($paths) as $s => $r) {
+                    foreach ($r['data']['categories'] ?? [] as $cat) {
+                        foreach ($cat['sub_categories'] ?? [] as $sub) {
+                            foreach ($sub['statistics'] ?? [] as $st) {
+                                if (! preg_match('/^Muertes? (?:de |del )(.+?) \((.+)\)$/u', $st['name'] ?? '', $mm) || empty($st['quantity'])) {
+                                    continue;
+                                }
+                                $key = $st['id'];
+                                $bosses[$key] ??= ['id' => $key, 'boss' => $mm[1], 'instance' => $mm[2], 'kills' => 0, 'members' => []];
+                                $bosses[$key]['kills'] += (int) $st['quantity'];
+                                $bosses[$key]['members'][] = ['slug' => $s, 'count' => (int) $st['quantity']];
+                            }
+                        }
+                    }
+                }
+            }
+
+            $instances = [];
+            foreach ($bosses as $b) {
+                $name = $b['instance'];
+                $instances[$name] ??= ['name' => $name, 'raid' => in_array($name, self::RAIDS, true), 'level' => self::INSTANCES[$name] ?? null, 'bosses' => []];
+                usort($b['members'], fn ($x, $y) => $y['count'] <=> $x['count']);
+                $instances[$name]['bosses'][] = $b;
+            }
+            $instances = array_values($instances);
+            usort($instances, fn ($a, $b) => [$b['raid'], $a['level'] ?? 99, $a['name']] <=> [$a['raid'], $b['level'] ?? 99, $b['name']]);
+
+            return ['guild' => ['name' => $roster['guild']['name'] ?? $slug, 'slug' => $slug, 'region' => $region],
+                'members' => array_values($members), 'instances' => $instances, 'updatedAt' => time()];
+        });
+        abort_if(! $data, 404);
+
+        return response()->json($data);
+    }
 }
+

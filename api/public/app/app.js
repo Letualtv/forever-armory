@@ -423,6 +423,48 @@
       <p class="hint" style="text-align:center">Toca un talento para ver qué hace.</p></section>`;
   }
 
+  // Progreso de la hermandad: jefes de mazmorra y banda (estadísticas de Blizzard)
+  const cap = (t) => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1);
+  function progressHtml(g) {
+    const p = state.progress;
+    if (!p) return '<div class="frame"><div class="skel" style="height:6rem"></div><p class="hint" style="text-align:center">Reuniendo las estadísticas de los miembros…</p></div>';
+    if (p.error) return '<p class="state">No se ha podido cargar el progreso. Inténtalo en un momento.</p>';
+    if (!p.instances.length) return '<p class="state">Nadie de la hermandad ha matado todavía un jefe final.</p>';
+    const total = p.members.length;
+    return p.instances.map((inst, ii) => `<div class="frame">
+      <h2 class="title">${esc(inst.name)}<span class="right">${inst.raid ? '<span class="tag">Banda</span>' : inst.level ? `<span class="faint num">Nv. ${inst.level}</span>` : ''}</span></h2>
+      ${inst.bosses.map((b, bi) => {
+        const n = b.members.length;
+        return `<button class="row boss" data-boss="${ii}:${bi}">
+          <span class="txt"><span class="nm" style="color:var(--parchment)">${esc(cap(b.boss))}</span>
+          <span class="kd">${n} de ${total} miembros · ${fmt(b.kills)} ${b.kills === 1 ? 'muerte' : 'muertes'}</span>
+          <span class="bar" aria-hidden="true"><i style="width:${Math.round((n / Math.max(1, total)) * 100)}%"></i></span></span>
+          <span class="il num">${n}</span>
+        </button>`;
+      }).join('')}
+    </div>`).join('') + `<p class="hint" style="text-align:center">Datos de Blizzard: jefes finales derrotados por los ${total} miembros de nivel 10 o más.</p>`;
+  }
+
+  function bossSheet(ii, bi) {
+    const p = state.progress; const b = p?.instances?.[ii]?.bosses?.[bi];
+    if (!b) return;
+    const by = Object.fromEntries(p.members.map((m) => [m.slug, m]));
+    const done = new Set(b.members.map((m) => m.slug));
+    const pending = p.members.filter((m) => !done.has(m.slug));
+    const line = (m, count) => {
+      const cc = CLASS_COLORS[m.class] || 'var(--parchment)';
+      return `<a class="mem" href="${bnetUrl(p.guild.region, m.slug)}" style="--cc:${cc}">
+        <span class="slot" style="--q:${cc}"><img src="${classIcon(m.class)}" alt="" loading="lazy" onerror="this.remove()"></span>
+        <span class="who2"><b>${esc(m.name)}</b><span>Nivel ${esc(m.level ?? '?')}</span></span>
+        <span class="side2">${count ? `<b class="num">${count}</b>${count === 1 ? 'vez' : 'veces'}` : 'Pendiente'}</span>
+      </a>`;
+    };
+    openSheet(`<h2 class="sheet-title">${esc(cap(b.boss))}</h2>
+      <p class="hint">${esc(p.instances[ii].name)}</p>
+      ${b.members.map((m) => (by[m.slug] ? line(by[m.slug], m.count) : '')).join('')}
+      ${pending.length ? `<h3 class="rank">Le falta a</h3>${pending.map((m) => line(m, 0)).join('')}` : ''}`);
+  }
+
   function guildPanel() {
     const open = state.tab === 'guild' ? 'on' : '';
     const g = state.guild;
@@ -451,10 +493,15 @@
           <span class="side2">${m.avgItemLevel ? `<b class="num">${fmt(m.avgItemLevel, 1)}</b>Nivel obj.` : 'Ver ficha'}</span>
         </a>`;
       };
-      return `<section class="panel ${open}" data-panel="guild" role="tabpanel"><div class="frame">
+      const view = state.guildView || 'members';
+      const seg = `<div class="filters seg" role="group" aria-label="Vista de la hermandad">
+        ${[['members', 'Miembros'], ['progress', 'Progreso']].map(([k, l]) => `<button class="filter" data-gview="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}
+      </div>`;
+      return `<section class="panel ${open}" data-panel="guild" role="tabpanel">${seg}
+        ${view === 'progress' ? progressHtml(g) : `<div class="frame">
         <h2 class="title">${esc(g.guild.name)}<span class="right num">${fmt(g.guild.members)}</span></h2>
         ${ranks.map((r) => `<h3 class="rank">${esc(r.name)}</h3>${r.members.map(row).join('')}`).join('')}
-      </div></section>`;
+      </div>`}</section>`;
     }
     const f = state.guildFilter;
     const list = g.members.filter((m) => (f === 'addon' ? m.addon : f === 'online' ? m.online : true));
@@ -580,6 +627,7 @@
     state.current = res.character;
     state.tab = 'gear';
     state.guild = res.character.guild?.slug ? null : { none: true };
+    state.progress = null; state.guildView = 'members';
     document.title = `${res.character.name} · Forever Armory`;
     render();
     if (res.character.guild?.slug) {
@@ -1001,6 +1049,20 @@
     }
     if (e.target.closest('[data-back]')) return loadCharacter();
     if (e.target.closest('a.btn')) return;
+    const gv = e.target.closest('[data-gview]');
+    if (gv) {
+      state.guildView = gv.dataset.gview;
+      if (state.guildView === 'progress' && !state.progress && state.guild?.guild) {
+        const gg = state.guild.guild;
+        getJson(`/api/g/${encodeURIComponent(gg.region)}/${encodeURIComponent(gg.slug)}/progress`)
+          .then((p) => { state.progress = p; })
+          .catch(() => { state.progress = { error: true }; })
+          .finally(render);
+      }
+      return render();
+    }
+    const bs = e.target.closest('[data-boss]');
+    if (bs) { const [ii, bi] = bs.dataset.boss.split(':').map(Number); return bossSheet(ii, bi); }
     const gf = e.target.closest('[data-gfilter]');
     if (gf) { state.guildFilter = gf.dataset.gfilter; return render(); }
     const mem = e.target.closest('[data-member]');
@@ -1024,6 +1086,7 @@
     state.current = { ...c, ...res.character };
     state.me = state.current;
     state.guild = null;
+    state.progress = null; state.guildView = 'members';
     render();
     loadTrees();
     // Hermandad completa desde Battle.net; si no está, la lista del addon

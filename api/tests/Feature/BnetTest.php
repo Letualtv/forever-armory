@@ -18,6 +18,7 @@ class BnetTest extends TestCase
         $fx = fn ($n) => json_decode(file_get_contents(base_path("tests/Fixtures/bnet/{$n}.json")), true);
         Http::fake([
             'oauth.battle.net/*' => Http::response(['access_token' => 't']),
+            'eu.api.blizzard.com/profile/wow/character/*/achievements/statistics*' => Http::response($fx('statistics-achievements')),
             'eu.api.blizzard.com/profile/wow/character/letual-earthshock/equipment*' => Http::response($fx('equipment')),
             'eu.api.blizzard.com/profile/wow/character/letual-earthshock/statistics*' => Http::response($fx('statistics')),
             'eu.api.blizzard.com/profile/wow/character/letual-earthshock/specializations*' => Http::response($fx('specializations')),
@@ -76,5 +77,18 @@ class BnetTest extends TestCase
             ->assertJsonPath('results.0.slug', 'letual-earthshock');
         $this->getJson('/api/search?q=letual')->assertOk()->assertJsonCount(1, 'results');
         $this->get('/c/eu/letual-earthshock')->assertOk()->assertSee('Letual Earthshock', false);
+    }
+
+    public function test_progreso_de_hermandad(): void
+    {
+        $r = $this->getJson('/api/g/eu/los-ford-mondeo/progress')->assertOk()
+            ->assertJsonPath('guild.name', 'Los Ford Mondeo');
+        $inst = collect($r->json('instances'));
+        $deadmines = $inst->firstWhere('name', 'Minas de la Muerte');
+        $this->assertNotNull($deadmines);
+        $this->assertSame('Edwin VanCleef', $deadmines['bosses'][0]['boss']);
+        // 17 miembros de nivel 10 o más con la misma estadística de prueba
+        $this->assertCount(17, $deadmines['bosses'][0]['members']);
+        $this->assertSame('Sima Ígnea', $inst->first()['name']);
     }
 }
