@@ -141,18 +141,45 @@ local function AverageItemLevel(unit)
 end
 
 local function SpecName(unit)
+  local className = UnitClass(unit)
+  local function ok(name)
+    return name and name ~= "" and name ~= className and not (issecretvalue and issecretvalue(name)) and name or nil
+  end
+  local isPlayer = UnitIsUnit(unit, "player")
+  -- 1) Especializaciones modernas
   local id
-  if UnitIsUnit(unit, "player") then
+  if isPlayer then
     if GetSpecialization and GetSpecializationInfo then
-      local i = GetSpecialization(); id = i and GetSpecializationInfo(i)
+      local i = GetSpecialization()
+      if i then local sid, name = GetSpecializationInfo(i); id = sid; if ok(name) then return name end end
     end
   elseif GetInspectSpecialization then
     id = GetInspectSpecialization(unit)
   end
   if id and id > 0 and GetSpecializationInfoByID then
-    local _, name = GetSpecializationInfoByID(id)
-    return name
+    local name = ok(select(2, GetSpecializationInfoByID(id)))
+    if name then return name end
   end
+  -- 2) Talentos clásicos: la rama con más puntos
+  if GetNumTalentTabs and GetTalentTabInfo then
+    local inspect = not isPlayer
+    local best, bestPts = nil, 0
+    for tab = 1, (GetNumTalentTabs(inspect) or 0) do
+      local r = { pcall(GetTalentTabInfo, tab, inspect) }
+      if r[1] then
+        -- Según la versión el orden cambia: buscamos el nombre (texto) y los puntos (número)
+        local name, pts
+        for k = 2, #r do
+          local v = r[k]
+          if type(v) == "string" and not name and not v:find("\\") then name = v end
+          if type(v) == "number" and k > 3 and v <= 100 and (not pts) and v > 0 then pts = v end
+        end
+        if name and pts and pts > bestPts then best, bestPts = name, pts end
+      end
+    end
+    if ok(best) then return best end
+  end
+  return nil
 end
 
 local function AddLine(tt, value, spec)
@@ -379,7 +406,7 @@ end
 local win
 local function MakeWindow()
   win = CreateFrame("Frame", "ForeverArmoryFrame", UIParent, "BackdropTemplate")
-  win:SetSize(300, 450)
+  win:SetSize(300, 520)
   win:SetPoint("CENTER")
   win:SetFrameStrata("DIALOG")
   win:SetMovable(true); win:EnableMouse(true); win:RegisterForDrag("LeftButton")
@@ -420,29 +447,47 @@ local function MakeWindow()
   win.selected:SetPoint("BOTTOMLEFT", hint, "TOPLEFT", 0, 4)
 
   local y = -58
-  local function Row(text, fn)
+  local function Section(text)
+    local t = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    t:SetPoint("TOPLEFT", 14, y - 4); t:SetText(text); t:SetTextColor(0.77, 0.68, 0.5)
+    y = y - 20
+  end
+  local function Row(text, fn, tip)
     local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     b:SetSize(272, 24); b:SetPoint("TOP", 0, y); b:SetText(text)
     b:SetScript("OnClick", fn)
+    if tip then
+      b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(text, 1, 1, 1)
+        GameTooltip:AddLine(tip, nil, nil, nil, true); GameTooltip:Show()
+      end)
+      b:SetScript("OnLeave", GameTooltip_Hide)
+    end
     y = y - 28
     return b
   end
-  Row("Mi ficha", function() Select("Tu ficha", UrlFor(SlugForUnit("player"))) end)
-  Row("Mi hermandad", function()
-    if not IsInGuild() then return Print("No estás en ninguna hermandad.") end
-    Select("Tu hermandad", UrlFor(SlugForUnit("player"), "#hermandad"))
-  end)
-  Row("Bloqueos de la hermandad", function() win.ToggleGuild() end)
-  Row("Enlaces del grupo al chat", PostGroupLinks)
-  Row("Mi objetivo", function()
+  Section("TU PERSONAJE")
+  Row("Copiar enlace de mi ficha", function() Select("Tu ficha", UrlFor(SlugForUnit("player"))) end,
+    "Para pegarlo en Discord o en el navegador.")
+  Row("Copiar enlace de mi objetivo", function()
     if not UnitIsPlayer("target") then return Print("Selecciona a un jugador.") end
     Select(UnitName("target") or "Objetivo", UrlFor(SlugForUnit("target")))
-  end)
+  end, "La ficha del jugador que tienes seleccionado.")
+  Section("HERMANDAD")
+  Row("Ver bloqueos y quién está libre", function() win.ToggleGuild() end,
+    "Bandas de la semana de cada compañero con el addon y quién puede ir a cada una.")
+  Row("Copiar enlace de la hermandad", function()
+    if not IsInGuild() then return Print("No estás en ninguna hermandad.") end
+    Select("Tu hermandad", UrlFor(SlugForUnit("player"), "#hermandad"))
+  end, "Miembros y progreso en mazmorras y bandas.")
+  Section("GRUPO")
+  Row("Pegar las fichas del grupo en el chat", PostGroupLinks,
+    "Escribe en el chat de grupo o banda el enlace de cada miembro.")
 
   -- Grupo o banda actual
   local groupTitle = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  groupTitle:SetPoint("TOPLEFT", 14, y - 6); groupTitle:SetText("GRUPO"); groupTitle:SetTextColor(0.77, 0.68, 0.5)
-  win.groupY = y - 22
+  groupTitle:SetPoint("TOPLEFT", 14, y - 2); groupTitle:SetTextColor(0.6, 0.6, 0.6)
+  win.groupY = y - 18
   win.groupButtons = {}
   function win:RefreshGroup()
     for _, b in ipairs(self.groupButtons) do b:Hide() end
@@ -469,7 +514,7 @@ local function MakeWindow()
         b:Show()
       end
     end
-    groupTitle:SetText(shown > 0 and "GRUPO" or "GRUPO · no estás en grupo")
+    groupTitle:SetText(shown > 0 and "Clic en un miembro para copiar su ficha" or "No estás en grupo")
   end
   -- Tu nivel de objeto bajo el título
   local mine = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -478,7 +523,7 @@ local function MakeWindow()
 
   -- Panel lateral con los bloqueos de la hermandad
   local gp = CreateFrame("Frame", nil, win, "BackdropTemplate")
-  gp:SetSize(300, 450); gp:SetPoint("TOPLEFT", win, "TOPRIGHT", 6, 0)
+  gp:SetSize(300, 520); gp:SetPoint("TOPLEFT", win, "TOPRIGHT", 6, 0)
   gp:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
   gp:SetBackdropColor(0.08, 0.066, 0.05, 0.97)
   gp:SetBackdropBorderColor(0.77, 0.68, 0.5, 0.45)
@@ -565,13 +610,18 @@ end
 button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", OnDragUpdate) end)
 button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
 button:SetScript("OnClick", function(_, mouse)
-  if mouse == "RightButton" then ShowMyLink() else ToggleWindow() end
+  if IsShiftKeyDown() then
+    if not win then MakeWindow() end
+    win:Show(); win.ToggleGuild()
+  elseif mouse == "RightButton" then ShowMyLink() else ToggleWindow() end
 end)
 button:SetScript("OnEnter", function(self)
   GameTooltip:SetOwner(self, "ANCHOR_LEFT")
   GameTooltip:AddLine("Forever Armory", 0.89, 0.81, 0.64)
   GameTooltip:AddLine("Clic: abrir la ventana", 1, 1, 1)
   GameTooltip:AddLine("Clic derecho: enlace de tu ficha", 1, 1, 1)
+  GameTooltip:AddLine("Mayús + clic: bloqueos de la hermandad", 1, 1, 1)
+  GameTooltip:AddLine("Clic derecho en cualquier jugador: copiar su ficha", 1, 1, 1)
   GameTooltip:AddLine("Arrastra para moverlo · /farm ocultar", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end)
@@ -599,6 +649,12 @@ f:SetScript("OnEvent", function(_, event, arg, arg2, arg3, arg4)
     -- Limpia los datos de la versión que subía capturas (ya no se usan)
     db.characters, db.trees, db.guilds, db.public, db.private, db.noticed = nil, nil, nil, nil, nil, nil
     db.minimap = db.minimap or {}
+    if not db.welcomed then
+      db.welcomed = true
+      C_Timer.After(6, function()
+        Print("Instalado. Pulsa el botón del minimapa o escribe /farm. Clic derecho en cualquier jugador para copiar su ficha.")
+      end)
+    end
     PlaceButton()
   elseif event == "PLAYER_LOGIN" then
     if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(PREFIX) end
@@ -644,6 +700,12 @@ SlashCmdList["FOREVERARMORY"] = function(msg)
     ShowMyLink()
   elseif cmd == "hermandad" then
     ShowGuildLink()
+  elseif cmd == "spec" then
+    local unit = UnitIsPlayer("target") and "target" or "player"
+    local sid = UnitIsUnit(unit, "player") and GetSpecialization and GetSpecialization() and GetSpecializationInfo and GetSpecializationInfo(GetSpecialization())
+      or (GetInspectSpecialization and GetInspectSpecialization(unit))
+    Print(string.format("Especialización de %s: %s (id %s, ramas %s)", UnitName(unit) or "?", tostring(SpecName(unit)),
+      tostring(sid), tostring(GetNumTalentTabs and GetNumTalentTabs(unit ~= "player") or "-")))
   elseif cmd == "grupo" then
     PostGroupLinks()
   elseif cmd == "libres" then
