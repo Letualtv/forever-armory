@@ -118,6 +118,7 @@
     return `<div class="appbar">
       <a class="brand" href="/" aria-label="Forever Armory, inicio"><img src="/app/icons/mark.svg" alt="" width="28" height="28"><span>Forever Armory</span></a>
       <button class="iconbtn" data-open="search" aria-label="Buscar personajes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+      ${c.source === 'bnet' ? `<button class="iconbtn fav-btn ${isFav(c) ? 'on' : ''}" data-fav aria-pressed="${isFav(c)}" aria-label="${isFav(c) ? 'Quitar de mis personajes' : 'Guardar en mis personajes'}"><svg viewBox="0 0 24 24" fill="${isFav(c) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>` : ''}
       <button class="iconbtn" data-share-char aria-label="Compartir el personaje como imagen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></button>
     </div>
     <header class="hero ${c.media?.['main-raw'] ? 'has-render' : ''}" style="--class:${color}">
@@ -603,8 +604,9 @@
         <h1 class="name wordmark">Forever Armory</h1>
         <p class="sub">La armería de World of Warcraft: Forever en el móvil: equipo, estadísticas, talentos, profesiones, reputación y hermandad.</p>
       </header>
+      ${favsHtml()}
       <div class="frame">
-        <h2 class="title">Busca tu personaje</h2>
+        <h2 class="title">${favs().length ? 'Buscar personajes' : 'Busca tu personaje'}</h2>
         <input class="search-input" type="search" placeholder="Nombre Apellido" autocomplete="off" autocapitalize="words" aria-label="Nombre y apellido del personaje">
         <div class="search-results"></div>
       </div>
@@ -613,7 +615,7 @@
         <ol class="steps">
           <li><div><b>Sin instalar nada</b><span>Los datos salen de la armería oficial de Blizzard. Basta con buscar nombre y apellido.</span></div></li>
           <li><div><b>Se actualiza solo</b><span>Blizzard guarda tu personaje al cerrar sesión; aquí se refresca al visitarlo.</span></div></li>
-          <li><div><b>Comparte</b><span>Cada ficha tiene su enlace y puedes compartirla como imagen, junto con tus objetos.</span></div></li>
+          <li><div><b>Guárdalo</b><span>Pulsa la estrella de una ficha y aparecerá aquí, en «Mis personajes».</span></div></li>
         </ol>
       </div>
       ${footer()}`;
@@ -625,7 +627,8 @@
     state.viewing = { type: 'bnet', region, slug };
     state.data = res.snapshot;
     state.current = res.character;
-    state.tab = 'gear';
+    state.tab = location.hash === '#hermandad' && res.character.guild ? 'guild' : 'gear';
+    refreshFav(res.character);
     state.guild = res.character.guild?.slug ? null : { none: true };
     state.progress = null; state.guildView = 'members';
     document.title = `${res.character.name} · Forever Armory`;
@@ -976,6 +979,60 @@
       ${e.spellId ? `<div class="actions"><a class="btn" href="${wowhead('spell', e.spellId)}" target="_blank" rel="noopener">Ver en Wowhead</a></div>` : ''}`).join('<hr style="border:0;border-top:1px solid #555;margin:1rem 0">'));
   }
 
+  // ---------- Favoritos (en este dispositivo, sin cuentas) ----------
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } },
+  };
+  const favs = () => store.get('fa-favs', []);
+  const mainFav = () => store.get('fa-main', null);
+  const favKey = (c) => `${c.region}/${c.slug}`;
+  const isFav = (c) => favs().some((f) => favKey(f) === favKey(c));
+  const favFrom = (c) => ({
+    region: c.region, slug: c.slug, name: c.name, level: c.level, class: c.class?.file, className: c.class?.name,
+    avatar: c.media?.avatar || null, guild: c.guild ? { name: c.guild.name, slug: c.guild.slug } : null,
+  });
+  function toggleFav() {
+    const c = state.current; if (!c?.slug) return;
+    let list = favs();
+    if (isFav(c)) {
+      list = list.filter((f) => favKey(f) !== favKey(c));
+      if (mainFav() === favKey(c)) store.set('fa-main', list[0] ? favKey(list[0]) : null);
+    } else {
+      list.push(favFrom(c));
+      if (!mainFav()) store.set('fa-main', favKey(c));
+    }
+    store.set('fa-favs', list);
+    render();
+  }
+  // Al visitar un favorito se actualizan su nivel, retrato y hermandad
+  function refreshFav(c) {
+    const list = favs(); const i = list.findIndex((f) => favKey(f) === favKey(c));
+    if (i >= 0) { list[i] = favFrom(c); store.set('fa-favs', list); }
+  }
+
+  function favsHtml() {
+    const list = favs(); if (!list.length) return '';
+    const main = mainFav();
+    list.sort((a, b) => (favKey(b) === main) - (favKey(a) === main) || (b.level || 0) - (a.level || 0));
+    const mainChar = list.find((f) => favKey(f) === main) || list[0];
+    return `<div class="frame">
+      <h2 class="title">Mis personajes</h2>
+      ${list.map((f) => {
+        const cc = CLASS_COLORS[f.class] || 'var(--parchment)';
+        const isMain = favKey(f) === main;
+        return `<div class="fav">
+          <a class="mem" href="${bnetUrl(f.region, f.slug)}" style="--cc:${cc}">
+            <span class="slot" style="--q:${cc}"><img src="${f.avatar ? media(f.avatar) : classIcon(f.class)}" alt="" loading="lazy" onerror="this.remove()"></span>
+            <span class="who2"><b>${esc(f.name)}</b><span>Nivel ${esc(f.level ?? '?')} · ${esc(f.className || '')}${f.guild ? ` · &lt;${esc(f.guild.name)}&gt;` : ''}</span></span>
+          </a>
+          <button class="star ${isMain ? 'on' : ''}" data-main="${esc(favKey(f))}" aria-pressed="${isMain}" aria-label="${isMain ? 'Personaje principal' : 'Marcar como principal'}">${isMain ? 'Principal' : 'Hacer principal'}</button>
+        </div>`;
+      }).join('')}
+      ${mainChar?.guild ? `<a class="btn ghost" style="margin-top:0.75rem" href="${bnetUrl(mainChar.region, mainChar.slug)}#hermandad">Ver mi hermandad: ${esc(mainChar.guild.name)}</a>` : ''}
+    </div>`;
+  }
+
   // ---------- Instalar en el móvil ----------
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -1022,6 +1079,9 @@
     if (e.target.closest('[data-open="chars"]')) return charsSheet();
     if (e.target.closest('[data-open="search"]')) return searchSheet();
     if (e.target.closest('[data-share-char]')) return shareCharacter();
+    if (e.target.closest('[data-fav]')) return toggleFav();
+    const mk = e.target.closest('[data-main]');
+    if (mk) { store.set('fa-main', mk.dataset.main); return home(); }
     if (e.target.closest('[data-install]') && installEvent) { installEvent.prompt(); installEvent.userChoice.finally(() => { installEvent = null; render(); }); return; }
     if (e.target.closest('[data-install-no]')) { try { localStorage.setItem('fa-install', 'no'); } catch { /* sin almacenamiento */ } return render(); }
     const si = e.target.closest('[data-share-item]');
@@ -1142,7 +1202,15 @@
       try { await loadPublic(publicCharId); } catch { showState('Perfil no disponible', 'Este personaje no existe o su dueño lo ha hecho privado.'); }
       return;
     }
-    if (!publicId) return home();
+    if (!publicId) {
+      const main = mainFav();
+      if (main && standalone() && !sessionStorage.getItem('fa-home')) {
+        sessionStorage.setItem('fa-home', '1');
+        location.replace(`/c/${main}`);
+        return;
+      }
+      return home();
+    }
     $('#manifest').href = `/a/${publicId}/manifest.webmanifest`;
     try {
       const res = await getJson(`/api/a/${publicId}`);
