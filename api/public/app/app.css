@@ -476,3 +476,53 @@ a.mem { text-decoration: none; color: inherit; }
 .star.on { color: #120d0a; background: var(--sand); border-color: var(--sand); }
 .fav-btn.on { color: var(--sand-hi); }
 a.btn { display: flex; }
+
+/* ---------- Escritorio: héroe fijo a la izquierda, pestañas arriba y paneles en columnas ---------- */
+@media (min-width: 64rem) {
+  body.has-char {
+    display: grid; align-content: start; column-gap: 2rem;
+    grid-template-columns: minmax(1rem, 1fr) 22rem minmax(0, 54rem) minmax(1rem, 1fr);
+  }
+  body.has-char #app { display: contents; }
+  body.has-char #app > * { grid-column: 3; }
+  body.has-char #app > .appbar { grid-column: 2 / 4; grid-row: 1; }
+  body.has-char #app > .hero {
+    grid-column: 2; grid-row: 2 / span 8; align-self: start;
+    position: sticky; top: 1rem; padding-top: 0;
+  }
+  body.has-char .hero.has-render .render { height: 30rem; }
+  body.has-char #tabs {
+    grid-column: 3; grid-row: 2; position: sticky; top: 0; z-index: 10;
+    left: auto; right: auto; bottom: auto; max-width: none; margin: 0 0 1rem;
+    display: flex; gap: 0.25rem; padding: 0.5rem 0;
+    border-top: 0; border-bottom: 1px solid var(--sand-line);
+  }
+  body.has-char .tab { flex-direction: row; gap: 0.5rem; min-height: 2.5rem; padding: 0 0.875rem; font-size: 0.8125rem; }
+  body.has-char .tab-ic { width: 1.5rem; height: 1.5rem; }
+  body.has-char #app > .panel { grid-row: 3; }
+  body.has-char #app > .foot { grid-row: 4; }
+
+  /* Paneles en dos columnas; resúmenes y avisos a todo el ancho */
+  body.has-char .panel.on { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; align-items: start; }
+  body.has-char .panel.on > * { margin: 0; }
+  body.has-char .panel.on > :is(.vitals, .seg, p, .state) { grid-column: 1 / -1; }
+  body.has-char .panel[data-panel="talents"].on { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.has-char .panel[data-panel="talents"].on > .frame:first-child { grid-column: 1 / -1; }
+  body.has-char .panel[data-panel="guild"].on > .frame:only-of-type { grid-column: 1 / -1; }
+  body.has-char .panel[data-panel="guild"].on > .frame:only-of-type .mem { break-inside: avoid; }
+  body.has-char .tree-scroll { overflow-x: auto; }
+
+  /* Detalle como ventana centrada */
+  .sheet {
+    top: 50%; bottom: auto; left: 50%; right: auto; width: 30rem; max-width: calc(100vw - 2rem); margin: 0;
+    border-bottom: 1px solid var(--sand-line); border-radius: 0.875rem;
+    transform: translate(-50%, -45%); opacity: 0;
+    transition: transform 180ms ease-out, opacity 180ms ease-out, visibility 0s linear 180ms;
+  }
+  .sheet.on { transform: translate(-50%, -50%); opacity: 1; transition: transform 180ms ease-out, opacity 180ms ease-out, visibility 0s; }
+  .grip { display: none; }
+
+  /* Inicio y avisos: columna central más ancha */
+  body:not(.has-char) .wrap { max-width: 40rem; }
+}
+@media (min-width: 64rem) and (prefers-reduced-motion: reduce) { .sheet, .sheet.on { transition: none; } }

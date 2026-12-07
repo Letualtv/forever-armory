@@ -598,6 +598,7 @@
     </footer>`;
 
   function home() {
+    document.body.classList.remove('has-char');
     $('#tabs').hidden = true;
     app.innerHTML = `<header class="home">
         <img class="mark" src="/app/icons/mark.svg" alt="" width="88" height="108">
@@ -1053,6 +1054,7 @@
 
   // ---------- Render ----------
   function render() {
+    document.body.classList.add('has-char');
     const d = state.data;
     const c = state.current;
     const showGuild = (!!state.me && state.viewing?.type !== 'public') || (state.viewing?.type === 'bnet' && !!state.current?.guild);
@@ -1184,6 +1186,7 @@
   }
 
   function showState(title, text) {
+    document.body.classList.remove('has-char');
     $('#tabs').hidden = true;
     app.innerHTML = `<div class="state"><h1>${esc(title)}</h1><p>${esc(text)}</p>
       <div class="actions" style="max-width:16rem;margin:1.25rem auto 0">${history.length > 1 ? '<button class="btn ghost" onclick="history.back()">Volver</button>' : ''}<a class="btn" href="/">Buscar otro</a></div></div>`;
