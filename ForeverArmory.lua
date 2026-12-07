@@ -131,14 +131,19 @@ local ilvlCache = {}          -- guid -> { value, time }
 local CACHE_TTL = 600
 local pendingGUID, pendingUnit, lastInspect = nil, nil, 0
 
+-- En este cliente GetItemInfo ya no es global: está en C_Item
+local ItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local ItemLevelOf = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
+
 local function AverageItemLevel(unit)
   local total, n = 0, 0
   for slot = 1, 18 do
     if slot ~= 4 then         -- la camisa no cuenta (igual que en la web)
       local link = clean(GetInventoryItemLink(unit, slot))
-      if link then
-        local il = clean(C_Item and C_Item.GetDetailedItemLevelInfo and C_Item.GetDetailedItemLevelInfo(link))
-        if not il then il = clean((select(4, GetItemInfo(link)))) end
+      -- "[]" = objeto aún sin cargar en la caché del cliente: se salta
+      if link and link ~= "[]" then
+        local il = ItemLevelOf and clean(ItemLevelOf(link))
+        if not il and ItemInfo then il = clean((select(4, ItemInfo(link)))) end
         if il and il > 0 then total = total + il; n = n + 1 end
       end
     end
